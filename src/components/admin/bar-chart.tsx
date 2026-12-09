@@ -10,13 +10,15 @@ import { cn } from "@/lib/cn";
  */
 export function ColumnChart({
   data,
-  valueLabel,
+  unit,
   height = 180,
 }: {
   data: { label: string; sublabel?: string; value: number }[];
-  valueLabel: (v: number) => string;
+  /** Serialisable so a Server Component can pass it: e.g. { one: "booking", other: "bookings" }. */
+  unit: { one: string; other: string };
   height?: number;
 }) {
+  const label = (v: number) => `${v} ${v === 1 ? unit.one : unit.other}`;
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...data.map((d) => d.value));
   const step = niceStep(max);
@@ -48,7 +50,7 @@ export function ColumnChart({
                 <div
                   key={d.label}
                   role="listitem"
-                  aria-label={`${d.label}: ${valueLabel(d.value)}`}
+                  aria-label={`${d.label}: ${label(d.value)}`}
                   tabIndex={0}
                   onMouseEnter={() => setHover(i)}
                   onMouseLeave={() => setHover(null)}
@@ -69,7 +71,7 @@ export function ColumnChart({
                   {hover === i && (
                     <div className="pointer-events-none absolute z-10 -translate-y-2 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-[11px] text-white shadow-lift" style={{ bottom: `${h}%` }}>
                       <p className="text-white/60">{d.sublabel ?? d.label}</p>
-                      <p className="tabular font-semibold">{valueLabel(d.value)}</p>
+                      <p className="tabular font-semibold">{label(d.value)}</p>
                     </div>
                   )}
                 </div>

@@ -69,7 +69,7 @@ export default async function AdminOverview() {
           <CardBody className="pt-6">
             <ColumnChart
               data={s.weekly_bookings.map((w) => ({ label: new Date(w.week_start).toLocaleDateString("en-GB", { day: "numeric", month: "short" }), sublabel: `Week of ${formatDate(w.week_start)}`, value: w.bookings }))}
-              valueLabel={(v) => `${v} booking${v === 1 ? "" : "s"}`}
+              unit={{ one: "booking", other: "bookings" }}
             />
           </CardBody>
         </Card>
