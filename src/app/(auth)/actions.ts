@@ -21,7 +21,11 @@ export async function signIn(_: ActionState, form: FormData): Promise<ActionStat
     if (/confirm/i.test(error.message)) return fail("Please confirm your email first — check your inbox for the link.");
     return fail("That email and password don't match. Try again or reset your password.");
   }
-  redirect(safeNext(form.get("next")));
+  const requested = form.get("next");
+  if (typeof requested === "string" && requested) redirect(safeNext(requested));
+  // No specific destination: owners go to their dashboard, members to theirs.
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+  redirect(isAdmin ? "/admin" : "/dashboard");
 }
 
 const signUpSchema = z.object({
