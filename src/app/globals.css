@@ -1,26 +1,118 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/archivo/wdth.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* =============================================================================
+   KORE design tokens
+   Monochrome, warm neutrals, charcoal. Drawn from the KORE wordmark:
+   wide geometric letterforms, solid black on off-white / white on charcoal.
+   ========================================================================== */
+@theme {
+  --color-ink: #111111;          /* primary black */
+  --color-charcoal: #1b1b1b;     /* logo background */
+  --color-graphite: #2b2a28;     /* raised dark surfaces */
+  --color-smoke: #3a3936;        /* dark borders */
+  --color-mute: #6f6b64;         /* secondary text */
+  --color-ash: #9a958d;          /* tertiary text / placeholders */
+  --color-sand: #d9d1c5;         /* warm neutral accent */
+  --color-line: #e7e2da;         /* hairline borders */
+  --color-bone: #efebe4;         /* soft grey fill */
+  --color-paper: #f7f5f1;        /* off-white page */
+  --color-white: #ffffff;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  /* Muted status tones — never bright */
+  --color-ok: #4e6b55;
+  --color-ok-soft: #e7eee8;
+  --color-warn: #8a6a2b;
+  --color-warn-soft: #f4ecdc;
+  --color-bad: #9a3b2e;
+  --color-bad-soft: #f5e5e1;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Archivo Variable", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+
+  --shadow-soft: 0 1px 2px rgb(17 17 17 / 0.04), 0 8px 24px -12px rgb(17 17 17 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(17 17 17 / 0.04), 0 18px 40px -18px rgb(17 17 17 / 0.28);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-fade-up: fade-up 0.5s var(--ease-out-soft) both;
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes shimmer {
+    from { background-position: -400px 0; }
+    to { background-position: 400px 0; }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    @apply bg-ink text-paper;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink;
+  }
+  input, select, textarea, button {
+    font: inherit;
+  }
+}
+
+@layer utilities {
+  /* Wide display face echoing the logo */
+  .font-display {
+    font-family: var(--font-display);
+    font-stretch: 125%;
+    letter-spacing: -0.01em;
+  }
+  .eyebrow {
+    @apply text-[11px] font-medium uppercase text-mute;
+    letter-spacing: 0.18em;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .skeleton {
+    @apply rounded-xl bg-bone;
+    background-image: linear-gradient(90deg, transparent 0, rgb(255 255 255 / 0.6) 50%, transparent 100%);
+    background-size: 400px 100%;
+    background-repeat: no-repeat;
+    animation: var(--animate-shimmer);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

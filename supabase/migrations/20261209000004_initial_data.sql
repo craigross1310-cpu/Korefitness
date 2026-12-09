@@ -20,7 +20,7 @@ values
   ('kore-unlimited', 'KORE Unlimited', 'Everything KORE has to offer',
    'Unlimited access to every scheduled class plus two small group PT sessions each month.',
    12500,
-   array['2 small group PT sessions per month', 'Unlimited access to all scheduled classes', 'Priority on new sessions'],
+   array['2 small group PT sessions per month', 'Unlimited access to all scheduled classes'],
    true, array[1,2,3,4,5,6,7]::smallint[], 2, true, 1),
   ('kore-four', 'KORE Four', 'Four days a week',
    'Train Monday, Wednesday, Friday and Saturday.',

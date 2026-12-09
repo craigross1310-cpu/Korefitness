@@ -112,7 +112,10 @@ export async function session(id: string) {
 
 export async function cleanup() {
   if (createdSessions.length) await sql(`delete from class_sessions where id = any($1)`, [createdSessions]);
-  if (created.length) await sql(`delete from auth.users where id = any($1)`, [created]);
+  if (created.length) {
+    await sql(`delete from payments where user_id = any($1)`, [created]);
+    await sql(`delete from auth.users where id = any($1)`, [created]);
+  }
   created.length = 0;
   createdSessions.length = 0;
 }

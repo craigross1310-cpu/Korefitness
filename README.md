@@ -1,36 +1,191 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KORE Fitness — membership & class booking
 
-## Getting Started
+A members' app and owner dashboard for KORE Fitness Glasgow. Members join, pay monthly, and book classes from their phone. The owner manages the timetable, members, memberships, and payments.
 
-First, run the development server:
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Supabase (Postgres, Auth, Row Level Security) · Stripe Billing · Resend (email) · Vercel
+
+---
+
+## What's included
+
+### Members (mobile-first; bottom navigation on phones)
+- **Home:** next class, upcoming bookings, classes with space this week, membership status, contact.
+- **Book a class:** weekly timetable with live spaces ("8 / 16 spaces remaining"). Members can book, cancel, and join or leave the waiting list. Classes outside a member's plan are shown but locked.
+- **Membership:** join with Stripe Checkout, upgrade or downgrade, cancel at the end of the period, resume, update the card, and see invoices (Stripe Customer Portal).
+- **My bookings:** upcoming and past classes, plus waiting-list positions.
+- **Profile:** personal and emergency-contact details, email and password, and email preferences.
+
+### Owner dashboard (`/admin`, admins only)
+- **Overview:** members, monthly recurring revenue, fill rate, attendance, a weekly bookings chart, plan mix, failed payments.
+- **Schedule:**
+  - Week calendar and list views.
+  - Add, edit, pause, or delete regular slots, and change day, time, length, or capacity, effective now or from a future date.
+  - Before saving, see exactly which members are affected; they're notified automatically.
+  - Cancel or reinstate a single class, and add one-off classes.
+- **Bookings:** class rosters; add or remove members (with an override for plan rules or a full class); mark attendance or no-show; manage the waiting list; export attendance as CSV.
+- **Members:**
+  - Search and filter members; add a member (they get an email invite); edit their details.
+  - Suspend or reactivate members; change or cancel memberships; give a membership directly (cash or bank transfer, no card).
+  - Full booking and payment history.
+- **Memberships:**
+  - Edit name, description, included classes, and whether a plan is open to new members.
+  - **Change a price safely.** New members pay the new price. Existing members keep theirs unless the owner ticks a box to move them, and then only from their next renewal.
+- **Payments:** income, failed payments, and members whose payments need attention.
+- **Settings:** contact details (email, phone, WhatsApp, Instagram, address, Google Maps), booking rules, email queue, and connection status. **Contact fields start empty.** Anything left blank is hidden on the site.
+
+### Booking rules enforced in the database
+- **Capacity:** 16 Mon–Fri, 30 Saturday by default; editable per slot or per class.
+- **No overbooking.** Each booking locks its class row, so simultaneous requests can never take the same last space; this is tested with 20 concurrent requests. No double bookings either.
+- **Plan restrictions:**
+  - KORE Unlimited: all classes.
+  - KORE Four: Mon, Wed, Fri, Sat.
+  - KORE Three: Mon, Wed, Fri.
+- **Payment failures:** a member with a failed payment, or with no active or suspended membership, can't book.
+- **Cancelling releases the space.** The first eligible person on the waiting list is booked automatically. Within 2 hours of the class (configurable), everyone waiting is emailed instead.
+- **Booking window and cut-off:** booking opens 14 days ahead; there's an optional online cancellation cut-off.
+
+### Notifications
+Every change that matters to a member queues a notification in the database:
+- booking confirmed or cancelled; waiting list joined, promoted, or a space available;
+- class cancelled or time changed;
+- membership started, changed, ending, or ended;
+- payment received, failed, or upcoming renewal.
+
+Emails are sent via Resend. The `notifications` table also has an SMS channel ready: members can opt in, and `sendSms()` in `src/lib/notifications/channels.ts` is where a provider such as Twilio plugs in.
+
+### Security
+- **Row Level Security** on every table. Members can only read their own data, and can only update safe columns on their own profile.
+- **All writes go through checked database functions.** Admin functions verify the caller is an admin.
+- **The admin area is checked in three places:** the proxy, the server layout, and the database.
+- **No card data is stored.** Stripe holds it all.
+- **Secret keys are only used server-side.** The production build was scanned to confirm none are present in browser code.
+- **Webhooks and scheduled jobs are protected.** Stripe webhooks are signature-verified, and the scheduled job endpoints require `CRON_SECRET`.
+
+---
+
+## Running it locally
+
+Requirements: Node 22+, Docker (for local Supabase).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local          # then fill in from `npm run db:start` output
+npm run db:start                    # local Supabase (Postgres, Auth, Mailpit)
+npx tsx scripts/seed-demo.ts        # optional: demo owner, members, bookings, payments
+npm run dev                         # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+For local `.env.local`:
+- Use `NEXT_PUBLIC_SITE_URL=http://localhost:3000`.
+- Use the API URL, anon/publishable key and service-role/secret key printed by `npm run db:start`.
+- Set `CRON_SECRET` to any value.
+- Stripe and Resend keys are optional locally:
+  - Without Stripe, members can still be given memberships directly from the dashboard.
+  - Without Resend, emails are logged and marked "skipped".
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Demo logins (after seeding):
+- Owner: `owner@kore.test` / `KoreOwner123!`
+- Member: `member@kore.test` / `KoreMember123!`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Emails sent by Supabase Auth locally (invites, password resets) appear in Mailpit at http://127.0.0.1:54324.
 
-## Learn More
+### Tests
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm run typecheck
+npm test            # unit tests: London time & DST, labels, error copy, email templates
+npm run test:db     # database tests against local Supabase (needs `npm run db:start`)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The database tests (58) cover:
+- every plan × weekday combination, missing memberships, payment problems, and suspended accounts;
+- the booking window, capacity, and releasing a space on cancellation;
+- 20 people racing for the last space (exactly one succeeds), and double-clicks;
+- cancellation cut-offs, waiting-list order and auto-promotion, and notifications;
+- RLS isolation between members and anonymous access;
+- every timetable change: moving a time keeps bookings and notifies; changing the day, future-dated changes, capacity increases filling from the waiting list, pausing, cancelling or reinstating, one-offs, and deletion;
+- Stripe webhooks: checkout, first payment, a failed payment blocking booking, recovery, upgrades, out-of-order events, duplicate deliveries, renewal reminders, and cancellation.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## Deploying (Supabase + Stripe + Resend + Vercel)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 1. Supabase
+1. Create a project at supabase.com (region: London `eu-west-2`).
+2. Apply the database:
+   ```bash
+   npx supabase link --project-ref YOUR-PROJECT-REF
+   npx supabase db push
+   ```
+   This creates the tables, functions, security policies, the three memberships, and the 13 weekly class slots.
+3. **Authentication → URL Configuration.**
+   - Set **Site URL** to your domain, e.g. `https://kore.example.com`.
+   - Add `https://kore.example.com/**` to Redirect URLs.
+4. **Authentication → Emails → Templates.** Paste each file from `supabase/templates/` into the matching template: Invite user, Confirm signup, Reset password, Change email address, Magic link. They use `token_hash` links to `/auth/confirm`, so they work in any browser or email app.
+5. **Authentication → Emails → SMTP.** Use your Resend SMTP credentials so auth emails come from your domain.
+6. Optional: turn on **Confirm email** under Authentication → Providers → Email.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 2. Stripe
+1. **Developers → API keys:** copy the secret key into `STRIPE_SECRET_KEY`.
+2. You don't need to create products: they're created automatically the first time someone joins each membership. Prices changed in the dashboard create new Stripe prices, and old prices keep working for existing members.
+3. **Developers → Webhooks → Add endpoint.**
+   - URL: `https://YOUR-DOMAIN/api/stripe/webhook`
+   - Events:
+     - `checkout.session.completed`
+     - `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `customer.subscription.paused`, `customer.subscription.resumed`
+     - `invoice.paid`, `invoice.payment_succeeded`, `invoice.payment_failed`, `invoice.voided`, `invoice.upcoming` (renewal reminders)
+   - Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
+4. **Settings → Billing → Customer portal.** Enable *update payment method* and *view invoice history*. Plan changes and cancellation are handled inside the app, so you can leave those portal options off.
+5. **Settings → Billing → Subscriptions and emails.** Turn on Smart Retries and failed-payment emails. While a payment is failing, the member is marked *past due* and can't book until it succeeds.
+6. **Plan changes:** an upgrade charges the prorated difference straight away; a downgrade is credited on the next invoice.
+
+### 3. Resend
+- Add and verify your domain.
+- Create an API key and set it as `RESEND_API_KEY`.
+- Set `EMAIL_FROM` (e.g. `KORE Fitness <hello@your-domain.com>`) and `EMAIL_REPLY_TO`.
+
+### 4. Vercel
+1. Import the repository. The framework preset is Next.js.
+2. Add every variable from `.env.example` under Project → Settings → Environment Variables.
+3. Deploy. `vercel.json` schedules two daily jobs:
+   - creating the next weeks of class sessions from the timetable, then sending queued emails (`/api/cron`);
+   - a second pass that sends any emails still waiting (`/api/notifications/dispatch`).
+
+   Vercel sends `CRON_SECRET` automatically.
+4. **Faster notifications (optional).** Emails are sent immediately after each action in the app and after each Stripe webhook. The daily job is a safety net. To also send instantly for changes made elsewhere, add a Supabase **Database Webhook** with these settings:
+   - table: `notifications`, event: INSERT
+   - method: `POST`, URL: `https://YOUR-DOMAIN/api/notifications/dispatch`
+   - header: `Authorization: Bearer YOUR_CRON_SECRET`
+
+### 5. Make yourself the owner
+Sign up on the live site, then run:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run make-admin -- you@example.com
+```
+
+Then open `/admin` and go to **Settings** to add the gym's contact details and address. Add `--revoke` to turn an admin back into a member.
+
+---
+
+## Project layout
+
+```
+src/app/(auth)        sign in, sign up, password reset
+src/app/(member)      member app: dashboard, classes, membership, bookings, profile
+src/app/admin         owner dashboard
+src/app/api           Stripe webhook, scheduled jobs, CSV export
+src/lib/billing       Stripe checkout/portal, subscription sync, webhook handling
+src/lib/notifications email templates, sending, SMS hook
+src/lib/data          data loading for pages
+src/proxy.ts          session refresh + route protection
+supabase/migrations   schema, booking functions, security policies, initial data
+supabase/templates    branded auth emails
+tests/db              database & webhook tests
+scripts/              demo seed, make-admin
+```
+
+## Defaults you can change in the dashboard
+- **Membership names:** KORE Unlimited (£125), KORE Four (£100), KORE Three (£80). Edit them under *Memberships*.
+- **Class length:** 45 minutes on weekdays, 60 minutes on Saturday. Edit it under *Schedule*.
+- **Booking rules:** members can book 14 days ahead. They can cancel online up to the start, and the waiting list auto-books up to 2 hours before the class. Edit these under *Settings*.
