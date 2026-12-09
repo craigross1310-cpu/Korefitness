@@ -3,26 +3,34 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, CalendarRange, ClipboardList, CreditCard, Gem, LogOut, Menu, Settings, Smartphone, Users, X } from "lucide-react";
+import { BarChart3, CalendarRange, ClipboardList, CreditCard, Gem, LogOut, Menu, MessageSquareText, Settings, Smartphone, TrendingUp, Users, X } from "lucide-react";
 import { KoreLogo } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
 
-const NAV = [
-  { href: "/admin", label: "Overview", icon: BarChart3, exact: true },
-  { href: "/admin/schedule", label: "Schedule", icon: CalendarRange },
-  { href: "/admin/bookings", label: "Bookings", icon: ClipboardList },
-  { href: "/admin/members", label: "Members", icon: Users },
-  { href: "/admin/memberships", label: "Memberships", icon: Gem },
-  { href: "/admin/payments", label: "Payments", icon: CreditCard },
-  { href: "/admin/settings", label: "Settings", icon: Settings },
-];
+export type AdminFeatures = { goals: boolean; insights: boolean; checkInsWaiting?: number };
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+type Item = { href: string; label: string; icon: typeof BarChart3; exact?: boolean; badge?: number };
+
+function adminNav(f: AdminFeatures): Item[] {
+  return [
+    { href: "/admin", label: "Overview", icon: BarChart3, exact: true },
+    ...(f.insights ? [{ href: "/admin/insights", label: "Insights", icon: TrendingUp }] : []),
+    { href: "/admin/schedule", label: "Schedule", icon: CalendarRange },
+    { href: "/admin/bookings", label: "Bookings", icon: ClipboardList },
+    { href: "/admin/members", label: "Members", icon: Users },
+    ...(f.goals ? [{ href: "/admin/check-ins", label: "Check-ins", icon: MessageSquareText, badge: f.checkInsWaiting }] : []),
+    { href: "/admin/memberships", label: "Memberships", icon: Gem },
+    { href: "/admin/payments", label: "Payments", icon: CreditCard },
+    { href: "/admin/settings", label: "Settings", icon: Settings },
+  ];
+}
+
+function NavLinks({ features, onNavigate }: { features: AdminFeatures; onNavigate?: () => void }) {
   const path = usePathname();
   return (
     <ul className="space-y-1">
-      {NAV.map((item) => {
+      {adminNav(features).map((item) => {
         const active = item.exact ? path === item.href : path === item.href || path.startsWith(item.href + "/");
         return (
           <li key={item.href}>
@@ -36,7 +44,12 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
               )}
             >
               <item.icon className="size-[18px]" strokeWidth={active ? 2 : 1.7} />
-              {item.label}
+              <span className="flex-1">{item.label}</span>
+              {item.badge ? (
+                <span className={cn("tabular rounded-full px-2 py-0.5 text-[11px] font-semibold", active ? "bg-ink text-white" : "bg-white/15 text-white")}>
+                  {item.badge}
+                </span>
+              ) : null}
             </Link>
           </li>
         );
@@ -67,22 +80,23 @@ function Footer({ name, email }: { name: string; email: string }) {
   );
 }
 
-export function AdminSidebar({ name, email }: { name: string; email: string }) {
+export function AdminSidebar({ name, email, features }: { name: string; email: string; features: AdminFeatures }) {
   return (
     <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col bg-charcoal px-4 py-6 lg:flex">
       <Link href="/admin" className="mb-1 px-3"><KoreLogo className="h-[18px] text-white" /></Link>
       <p className="mb-8 px-3 text-[11px] uppercase tracking-[0.18em] text-white/35">Owner dashboard</p>
-      <nav aria-label="Admin" className="flex-1"><NavLinks /></nav>
+      <nav aria-label="Admin" className="flex-1"><NavLinks features={features} /></nav>
       <Footer name={name} email={email} />
     </aside>
   );
 }
 
-export function AdminMobileBar({ name, email }: { name: string; email: string }) {
+export function AdminMobileBar({ name, email, features }: { name: string; email: string; features: AdminFeatures }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
-  const current = NAV.find((n) => (n.exact ? path === n.href : path === n.href || path.startsWith(n.href + "/"))) ?? NAV[0];
+  const nav = adminNav(features);
+  const current = nav.find((n) => (n.exact ? path === n.href : path === n.href || path.startsWith(n.href + "/"))) ?? nav[0];
   return (
     <>
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between bg-charcoal px-4 text-white lg:hidden" style={{ paddingTop: "env(safe-area-inset-top)" }}>
@@ -98,7 +112,7 @@ export function AdminMobileBar({ name, email }: { name: string; email: string })
               <KoreLogo className="h-4 text-white" />
               <button onClick={() => setOpen(false)} aria-label="Close menu" className="grid size-9 place-items-center rounded-full text-white hover:bg-white/10"><X className="size-5" /></button>
             </div>
-            <nav aria-label="Admin" className="flex-1"><NavLinks onNavigate={() => setOpen(false)} /></nav>
+            <nav aria-label="Admin" className="flex-1"><NavLinks features={features} onNavigate={() => setOpen(false)} /></nav>
             <Footer name={name} email={email} />
           </div>
         </div>

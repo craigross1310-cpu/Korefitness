@@ -11,6 +11,7 @@
     "test:db": "vitest run --project db",
     "db:start": "supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor",
     "db:reset": "supabase db reset",
+    "seed:demo": "tsx scripts/seed-demo.mts",
     "make-admin": "tsx scripts/make-admin.mts"
   },
   "dependencies": {

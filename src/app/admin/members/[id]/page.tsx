@@ -12,6 +12,11 @@ import { Notice } from "@/components/ui/notice";
 import { membershipStatus } from "@/components/member/membership-status";
 import { MemberDetailsForm, MemberStatusButton, MembershipControls, RemoveBookingButton, ResendInviteButton } from "./member-controls";
 
+import { getFeatures } from "@/lib/tier";
+import { goalPercent } from "@/lib/data/progress";
+import { CheckInCard, CHECK_IN_SELECT, type AdminCheckIn } from "@/components/admin/check-in-card";
+import { RiskBadge } from "@/components/admin/risk";
+
 export const metadata: Metadata = { title: "Member" };
 
 export default async function MemberPage({ params, searchParams }: PageProps<"/admin/members/[id]">) {
@@ -28,6 +33,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
     supabase.from("membership_plans").select("id, name, price_pence, currency, is_active").order("sort_order"),
   ]);
   if (!p) notFound();
+  const features = getFeatures();
+  const [{ data: goals }, { data: checkIns }, { data: risk }] = await Promise.all([
+    features.goals ? supabase.from("member_goals").select("*").eq("user_id", id).neq("status", "archived").order("status").order("created_at") : Promise.resolve({ data: null }),
+    features.goals ? supabase.from("check_ins").select(CHECK_IN_SELECT).eq("user_id", id).order("week_start", { ascending: false }).limit(4) : Promise.resolve({ data: null }),
+    features.insights ? supabase.rpc("admin_churn_risk") : Promise.resolve({ data: null }),
+  ]);
+  const myRisk = (risk ?? []).find((r) => r.user_id === id) ?? null;
 
   const rank = (s: { status: string }) => (["active", "trialing"].includes(s.status) ? 0 : ["past_due", "unpaid", "incomplete"].includes(s.status) ? 1 : 2);
   const current = [...(subs ?? [])].sort((a, b) => rank(a) - rank(b))[0] ?? null;
@@ -64,6 +76,18 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           {p.id !== admin.id && <MemberStatusButton userId={p.id} status={p.status} />}
         </div>
       </section>
+
+      {myRisk && myRisk.level !== "low" && (
+        <section className={`flex flex-col gap-3 rounded-3xl p-5 ring-1 sm:flex-row sm:items-center sm:p-6 ${myRisk.level === "high" ? "bg-bad-soft ring-bad/15" : "bg-warn-soft ring-warn/15"}`}>
+          <div className="flex-1">
+            <div className="flex items-center gap-2"><RiskBadge level={myRisk.level} score={myRisk.score} /><span className="text-sm font-semibold">Might be about to leave</span></div>
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-graphite">
+              {myRisk.reasons.map((r) => <li key={r}>· {r}</li>)}
+            </ul>
+          </div>
+          <p className="text-[13px] text-graphite sm:max-w-56">A personal message or a free PT slot often turns it around.</p>
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
@@ -103,6 +127,31 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               ) : <p className="py-4 text-sm text-mute">No past classes.</p>}
             </CardBody>
           </Card>
+
+          {features.goals && (
+            <Card>
+              <CardHeader title="Goals & check-ins" description={`${(goals ?? []).filter((g) => g.status === "active").length} active goals · ${(checkIns ?? []).length ? `last check-in week of ${formatDate((checkIns as unknown as AdminCheckIn[])[0].week_start)}` : "no check-ins yet"}`} />
+              <CardBody className="space-y-5 pt-3">
+                {(goals ?? []).length ? (
+                  <ul className="space-y-3">
+                    {(goals ?? []).map((g) => {
+                      const pct = goalPercent(g);
+                      return (
+                        <li key={g.id}>
+                          <div className="flex justify-between gap-3 text-[14px]">
+                            <span className="truncate font-medium">{g.title}{g.status === "achieved" && <Badge tone="ok" className="ml-2">Achieved</Badge>}</span>
+                            {g.target_value !== null && <span className="tabular shrink-0 text-mute">{g.current_value ?? g.start_value} → {g.target_value}{g.unit ? ` ${g.unit}` : ""}</span>}
+                          </div>
+                          {pct !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bone"><div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} /></div>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : <p className="text-sm text-mute">No goals set.</p>}
+                {((checkIns ?? []) as unknown as AdminCheckIn[]).map((c) => <CheckInCard key={c.id} c={c} showMember={false} />)}
+              </CardBody>
+            </Card>
+          )}
 
           <Card>
             <CardHeader title="Details" description="Contact info and private notes (never shown to the member)." />

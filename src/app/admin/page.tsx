@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, CalendarPlus, UserPlus } from "lucide-react";
+import { getFeatures } from "@/lib/tier";
+import { RiskBadge } from "@/components/admin/risk";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { formatDate, formatDayShort, formatMoney, formatTime, londonDateKey, addDaysKey } from "@/lib/format";
@@ -30,6 +32,12 @@ export default async function AdminOverview() {
     supabase.from("payments").select("id, amount_pence, currency, created_at, profiles(id, full_name, email)").eq("status", "failed").order("created_at", { ascending: false }).limit(5),
   ]);
   const s = statsRaw as unknown as Stats;
+  const { goals, insights } = getFeatures();
+  const [{ count: checkInsWaiting }, { data: risk }] = await Promise.all([
+    goals ? supabase.from("check_ins").select("id", { count: "exact", head: true }).is("coach_reply", null) : Promise.resolve({ count: 0 }),
+    insights ? supabase.rpc("admin_churn_risk") : Promise.resolve({ data: null }),
+  ]);
+  const atRisk = (risk ?? []).filter((r) => r.level !== "low");
   const attendanceRate = s.attended_30d + s.no_show_30d > 0 ? Math.round((s.attended_30d / (s.attended_30d + s.no_show_30d)) * 100) : null;
 
   return (
@@ -52,17 +60,36 @@ export default async function AdminOverview() {
         </div>
       )}
 
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <StatCard dark label="Monthly recurring revenue" value={formatMoney(s.mrr_pence, "gbp", { compact: true })} hint={`${s.active_memberships} active memberships`} />
-        <StatCard label="Registered members" value={s.total_members} hint={`${s.active_memberships} active`} />
-        <StatCard label="Upcoming bookings" value={s.bookings_upcoming} hint={`${s.bookings_30d} in the last 30 days`} />
-        <StatCard label="Attendance" value={attendanceRate === null ? "—" : `${attendanceRate}%`} hint={`Avg class ${s.avg_fill_30d}% full`} />
-        <StatCard label="Failed payments" value={s.failed_payments_30d} hint="Last 30 days" />
-        <StatCard label="Cancellations" value={s.cancelled_30d} hint="Ended or ending · 30 days" />
-        <StatCard label="Class attendance" value={s.attended_30d} hint={`${s.no_show_30d} no-shows · 30 days`} />
-        <StatCard label="Past due" value={s.past_due} hint="Booking paused" />
-      </section>
+      {insights ? (
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatCard dark label="Monthly recurring revenue" value={formatMoney(s.mrr_pence, "gbp", { compact: true })} hint={`${s.active_memberships} active memberships`} />
+          <StatCard label="Registered members" value={s.total_members} hint={`${s.active_memberships} active`} />
+          <StatCard label="Upcoming bookings" value={s.bookings_upcoming} hint={`${s.bookings_30d} in the last 30 days`} />
+          <StatCard label="Attendance" value={attendanceRate === null ? "—" : `${attendanceRate}%`} hint={`Avg class ${s.avg_fill_30d}% full`} />
+          <StatCard label="At risk of leaving" value={atRisk.length} hint={`${atRisk.filter((r) => r.level === "high").length} high risk`} />
+          <StatCard label="Cancellations" value={s.cancelled_30d} hint="Ended or ending · 30 days" />
+          <StatCard label="Check-ins to reply" value={checkInsWaiting ?? 0} hint="Weekly member check-ins" />
+          <StatCard label="Past due" value={s.past_due} hint="Booking paused" />
+        </section>
+      ) : (
+        <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <StatCard dark label="Monthly recurring revenue" value={formatMoney(s.mrr_pence, "gbp", { compact: true })} hint={`${s.active_memberships} active memberships`} />
+          <StatCard label="Active members" value={s.active_memberships} hint={`${s.total_members} registered`} />
+          <StatCard label="Upcoming bookings" value={s.bookings_upcoming} hint="Next 14 days" />
+          {goals
+            ? <StatCard label="Check-ins to reply" value={checkInsWaiting ?? 0} hint="Weekly member check-ins" />
+            : <StatCard label="Past due" value={s.past_due} hint="Booking paused" />}
+        </section>
+      )}
 
+      {goals && !insights && (checkInsWaiting ?? 0) > 0 && (
+        <Link href="/admin/check-ins" className="flex items-center justify-between gap-3 rounded-2xl bg-white px-5 py-4 text-sm ring-1 ring-line shadow-soft transition hover:ring-ink/20">
+          <span><span className="font-semibold">{checkInsWaiting} check-in{checkInsWaiting === 1 ? "" : "s"} waiting for your reply.</span> <span className="text-mute">Members hear back by email.</span></span>
+          <ArrowRight className="size-4 shrink-0" />
+        </Link>
+      )}
+
+      {insights && (
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card>
           <CardHeader title="Bookings per week" description="Confirmed and attended places, last 8 weeks" />
@@ -80,6 +107,36 @@ export default async function AdminOverview() {
           </CardBody>
         </Card>
       </div>
+      )}
+
+      {insights && (
+        <Card>
+          <CardHeader
+            title="Members who might leave"
+            description="Flagged from attendance, bookings and payments. A quick message now often keeps them."
+            action={<Link href="/admin/insights#churn" className="flex items-center gap-1 text-[13px] font-medium text-mute hover:text-ink">All insights <ArrowRight className="size-3.5" /></Link>}
+          />
+          <CardBody className="pt-3">
+            {atRisk.length ? (
+              <ul className="divide-y divide-line">
+                {atRisk.slice(0, 5).map((r) => (
+                  <li key={r.user_id}>
+                    <Link href={`/admin/members/${r.user_id}`} className="flex items-center gap-4 py-3 transition hover:opacity-75">
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[14px] font-medium">{r.full_name || r.email}</p>
+                        <p className="truncate text-[12px] text-mute">{r.reasons.slice(0, 2).join(" · ")}</p>
+                      </div>
+                      <RiskBadge level={r.level} score={r.score} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-6 text-center text-sm text-mute">No one looks at risk right now.</p>
+            )}
+          </CardBody>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
         <Card>

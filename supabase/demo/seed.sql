@@ -1,125 +1,282 @@
 -- =============================================================================
 -- KORE Fitness — demo data (for a demo/staging project only, never production)
 --
--- Creates two logins plus 20 sample members, six weeks of class history and
--- upcoming bookings so every screen has something to show:
+-- Creates two logins plus 48 sample members with a year of memberships and
+-- payments, nine weeks of class attendance, upcoming bookings, goals and
+-- weekly check-ins, so every screen in every package has something to show:
 --   Owner:  owner@kore.test  / KoreOwner123!
 --   Member: member@kore.test / KoreMember123!
+--
+-- The members behave like real ones: each trains a few times a week, some
+-- classes are busier than others, a few have drifted away (so churn alerts
+-- have something to find) and five have already left.
 -- Safe to run more than once: it does nothing if the demo owner already exists.
 -- =============================================================================
 do $seed$
 declare
-  v_first text[] := array['Aisha','Callum','Eilidh','Fraser','Isla','Jamie','Kirsty','Lewis','Morven','Niall','Rory','Skye','Euan','Hannah','Ross','Megan','Ewan','Lucy','Andrew','Freya'];
-  v_last  text[] := array['MacLeod','Campbell','Stewart','Robertson','Murray','Reid','Fraser','Ross','Morrison','Kerr','Grant','Hamilton','Scott','Paterson','Watson','Young','Mitchell','Gray','Hughes','Wallace'];
-  v_slugs text[] := array['kore-unlimited','kore-unlimited','kore-four','kore-three','kore-four','kore-three'];
-  v_owner uuid; v_member uuid; v_id uuid; v_sub uuid; v_plan record; v_ids uuid[] := '{}';
-  v_day date; v_iso int; v_t time; v_times time[]; v_cap int; v_sess uuid; v_starts timestamptz; v_n int; v_sched uuid;
-  i int; m int; d int; k int; r record;
+  v_owner uuid; v_jamie uuid; r record; v_sess uuid; v_starts timestamptz; v_day date; v_iso int; v_t time;
+  d int; w int; g1 uuid; g2 uuid; g3 uuid; g4 uuid; g5 uuid; v_ci uuid;
   v_today date := (now() at time zone 'Europe/London')::date;
+  v_week date := public.london_week_start();
 begin
   if exists (select 1 from auth.users where email = 'owner@kore.test') then
     raise notice 'Demo data already present — nothing to do.';
     return;
   end if;
+  perform setseed(0.31);
 
-  create temporary table _demo_users (email text, pw text, name text, id uuid) on commit drop;
-  insert into _demo_users values ('owner@kore.test', 'KoreOwner123!', 'KORE Owner', gen_random_uuid()),
-                                 ('member@kore.test', 'KoreMember123!', 'Jamie Robertson', gen_random_uuid());
-  for i in 1..20 loop
-    insert into _demo_users values (lower(v_first[i] || '.' || v_last[i]) || '@kore.test', 'KoreMember123!', v_first[i] || ' ' || v_last[i], gen_random_uuid());
-  end loop;
+  -- pattern: s steady · L lapsed (no class for `param` days) · d declining ·
+  --          c cancelling · p payment failing · n new, slow start ·
+  --          q stopped check-ins · x left `param` days ago
+  create temporary table _m (
+    i int, first text, last text, slug text, tenure int, freq numeric, pattern text, param int,
+    id uuid default gen_random_uuid(), plan_id uuid, price int, all_days boolean, days smallint[],
+    weight numeric, started timestamptz, ended timestamptz, months int, sub_id uuid
+  ) on commit drop;
+  insert into _m (i, first, last, slug, tenure, freq, pattern, param) values
+    ( 0, 'Jamie',    'Robertson', 'kore-four',      122, 3,   's', 0),
+    ( 1, 'Aisha',    'MacLeod',   'kore-unlimited', 380, 4,   's', 0),
+    ( 2, 'Callum',   'Campbell',  'kore-unlimited', 341, 5,   's', 0),
+    ( 3, 'Eilidh',   'Stewart',   'kore-four',      302, 3,   'L', 26),
+    ( 4, 'Fraser',   'Gillespie', 'kore-three',     271, 2,   's', 0),
+    ( 5, 'Isla',     'Murray',    'kore-four',      249, 3,   'c', 0),
+    ( 6, 'Kirsty',   'Fraser',    'kore-unlimited', 233, 4,   's', 0),
+    ( 7, 'Lewis',    'Rennie',    'kore-unlimited', 212, 4,   'p', 0),
+    ( 8, 'Morven',   'Morrison',  'kore-three',     198, 2.5, 's', 0),
+    ( 9, 'Niall',    'Kerr',      'kore-four',      187, 3,   's', 0),
+    (10, 'Rory',     'Grant',     'kore-unlimited', 181, 3,   'L', 13),
+    (11, 'Skye',     'Hamilton',  'kore-four',      172, 3,   's', 0),
+    (12, 'Euan',     'Scott',     'kore-unlimited', 158, 5,   's', 0),
+    (13, 'Hannah',   'Paterson',  'kore-three',     151, 3,   'd', 0),
+    (14, 'Ross',     'Watson',    'kore-unlimited', 262, 3,   'x', 40),
+    (15, 'Megan',    'Young',     'kore-four',      143, 3,   's', 0),
+    (16, 'Ewan',     'Mitchell',  'kore-unlimited', 133, 4,   'L', 31),
+    (17, 'Lucy',     'Gray',      'kore-three',     121, 2,   's', 0),
+    (18, 'Andrew',   'Hughes',    'kore-four',      114, 3,   's', 0),
+    (19, 'Freya',    'Wallace',   'kore-unlimited', 104, 4,   's', 0),
+    (20, 'Ailsa',    'Anderson',  'kore-four',       96, 3.5, 'd', 0),
+    (21, 'Gregor',   'Burns',     'kore-unlimited',  89, 4,   's', 0),
+    (22, 'Catriona', 'Docherty',  'kore-three',      84, 2,   's', 0),
+    (23, 'Duncan',   'Ferguson',  'kore-four',       77, 3,   'q', 0),
+    (24, 'Mhairi',   'Henderson', 'kore-unlimited',  69, 4,   's', 0),
+    (25, 'Struan',   'Johnston',  'kore-four',       61, 3,   's', 0),
+    (26, 'Iona',     'Kennedy',   'kore-unlimited',  52, 4.5, 's', 0),
+    (27, 'Kieran',   'Lindsay',   'kore-three',      41, 2,   's', 0),
+    (28, 'Shona',    'McKenzie',  'kore-four',       33, 3,   's', 0),
+    (29, 'Hamish',   'Munro',     'kore-unlimited',  27, 3,   'n', 0),
+    (30, 'Rachel',   'Nicol',     'kore-four',       19, 3,   's', 0),
+    (31, 'Connor',   'Ogilvie',   'kore-unlimited',  12, 3,   's', 0),
+    (32, 'Amy',      'Simpson',   'kore-three',       8, 2,   's', 0),
+    (33, 'Blair',    'Thomson',   'kore-unlimited', 300, 3,   'x', 158),
+    (34, 'Zara',     'Urquhart',  'kore-four',      205, 2,   'x', 96),
+    (35, 'Fiona',    'Buchanan',  'kore-three',     163, 2,   'x', 71),
+    (36, 'Daniel',   'Reid',      'kore-four',      221, 2,   'x', 12),
+    (37, 'Abbie',    'Baird',     'kore-unlimited', 365, 4,   's', 0),
+    (38, 'Brodie',   'Cowan',     'kore-unlimited', 318, 3.5, 's', 0),
+    (39, 'Cara',     'Dunn',      'kore-unlimited', 276, 4,   's', 0),
+    (40, 'Dougie',   'Forbes',    'kore-unlimited', 229, 3,   's', 0),
+    (41, 'Erin',     'Gordon',    'kore-four',      190, 2.5, 's', 0),
+    (42, 'Finlay',   'Innes',     'kore-unlimited', 164, 4,   's', 0),
+    (43, 'Gemma',    'Laing',     'kore-unlimited', 137, 3.5, 's', 0),
+    (44, 'Harris',   'McBride',   'kore-three',     108, 2,   's', 0),
+    (45, 'Katie',    'Pollock',   'kore-unlimited',  82, 4,   's', 0),
+    (46, 'Liam',     'Russell',   'kore-unlimited',  58, 3.5, 's', 0),
+    (47, 'Orla',     'Sinclair',  'kore-four',       37, 3,   's', 0),
+    (48, 'Sean',     'Tait',      'kore-unlimited',  15, 3,   's', 0);
 
+  -- How popular each regular class is (relative), used to vary class fill.
+  create temporary table _slot (iso int, t time, w numeric) on commit drop;
+  insert into _slot values
+    (1, '05:45', 0.7), (1, '06:45', 1.2),
+    (2, '05:45', 1.0), (2, '06:45', 1.6), (2, '18:00', 3.2),
+    (3, '05:45', 0.7), (3, '06:45', 1.1),
+    (4, '05:45', 0.9), (4, '06:45', 1.4), (4, '18:00', 2.6),
+    (5, '05:45', 0.4), (5, '06:45', 0.8),
+    (6, '08:30', 2.8);
+
+  update _m m set plan_id = p.id, price = p.price_pence, all_days = p.access_all_classes, days = p.allowed_weekdays,
+                  started = date_trunc('minute', now() - make_interval(days => m.tenure, hours => 3 + m.i % 7)),
+                  ended = case when m.pattern = 'x' then date_trunc('minute', now() - make_interval(days => m.param, hours => 5)) end
+    from public.membership_plans p where p.slug = m.slug;
+  update _m m set weight = (select sum(s.w) from _slot s where m.all_days or s.iso = any (m.days)),
+                  months = (select (extract(year from a) * 12 + extract(month from a))::int
+                              from age(coalesce(m.ended, now()), m.started) a);
+
+  -- Logins (members sign in with the same demo password).
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
                           raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
                           confirmation_token, recovery_token, email_change_token_new, email_change)
   select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-         extensions.crypt(u.pw, extensions.gen_salt('bf')), now(),
+         extensions.crypt(u.pw, extensions.gen_salt('bf')), u.at,
          '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', u.name),
-         now() - interval '150 days', now(), '', '', '', ''
-    from _demo_users u;
+         u.at, now(), '', '', '', ''
+    from (select gen_random_uuid() as id, 'owner@kore.test' as email, 'KoreOwner123!' as pw, 'KORE Owner' as name,
+                 now() - interval '400 days' as at
+          union all
+          select m.id, case when m.i = 0 then 'member@kore.test' else lower(m.first || '.' || m.last) || '@kore.test' end,
+                 'KoreMember123!', m.first || ' ' || m.last, m.started - interval '1 day'
+            from _m m) u;
 
   insert into auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
   select gen_random_uuid(), u.id::text, u.id,
          jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
-         'email', now(), now(), now()
-    from _demo_users u;
+         'email', now(), u.created_at, now()
+    from auth.users u where u.email like '%@kore.test'
+     and not exists (select 1 from auth.identities x where x.user_id = u.id);
 
-  select id into v_owner from _demo_users where email = 'owner@kore.test';
-  select id into v_member from _demo_users where email = 'member@kore.test';
+  select id into v_owner from auth.users where email = 'owner@kore.test';
+  select id into v_jamie from _m where i = 0;
   update public.profiles set role = 'admin' where id = v_owner;
-  update public.profiles set phone = '07700 900123' where id = v_member;
+  update public.profiles p set created_at = m.started - interval '1 day',
+                               phone = case when m.i = 0 then '07700 900123'
+                                            when m.i % 3 <> 1 then '07700 900' || lpad((200 + m.i)::text, 3, '0') end
+    from _m m where p.id = m.id;
 
-  insert into public.subscriptions (user_id, plan_id, status, provider, price_pence, started_at, current_period_end)
-  select v_member, id, 'active', 'manual', price_pence, now() - interval '120 days', now() + interval '18 days'
-    from public.membership_plans where slug = 'kore-four';
+  -- Memberships: five members have left, one is cancelling, one has a failed payment.
+  update _m m set sub_id = gen_random_uuid();
+  insert into public.subscriptions (id, user_id, plan_id, status, provider, price_pence, started_at, created_at,
+                                    current_period_start, current_period_end, cancel_at_period_end, canceled_at, ended_at)
+  select m.sub_id, m.id, m.plan_id,
+         (case m.pattern when 'x' then 'canceled' when 'p' then 'past_due' else 'active' end)::public.subscription_status,
+         'manual', m.price, m.started, m.started,
+         m.started + make_interval(months => m.months), m.started + make_interval(months => m.months + 1),
+         m.pattern = 'c', m.ended, m.ended
+    from _m m;
 
-  -- 20 sample members with memberships and payment history.
-  for i in 1..20 loop
-    select id into v_id from _demo_users where email = lower(v_first[i] || '.' || v_last[i]) || '@kore.test';
-    v_ids := v_ids || v_id;
-    select * into v_plan from public.membership_plans where slug = v_slugs[((i - 1) % 6) + 1];
-    insert into public.subscriptions (user_id, plan_id, status, provider, price_pence, started_at, cancel_at_period_end, canceled_at)
-    values (v_id, v_plan.id,
-            (case when i = 8 then 'past_due' when i = 14 then 'canceled' else 'active' end)::public.subscription_status,
-            'manual', v_plan.price_pence, now() - make_interval(days => 20 + i * 9), i = 5,
-            case when i = 14 then now() - interval '5 days' end)
-    returning id into v_sub;
-    for m in 0..2 loop
-      insert into public.payments (user_id, subscription_id, amount_pence, status, description, billing_reason, paid_at, created_at)
-      values (v_id, v_sub, v_plan.price_pence,
-              (case when i = 8 and m = 0 then 'failed' else 'paid' end)::public.payment_status,
-              'Monthly membership', case when m = 2 then 'subscription_create' else 'subscription_cycle' end,
-              case when i = 8 and m = 0 then null else now() - make_interval(days => 2 + m * 30 + i) end,
-              now() - make_interval(days => 2 + m * 30 + i));
-    end loop;
-  end loop;
+  -- One payment per month since each member joined.
+  insert into public.payments (user_id, subscription_id, amount_pence, status, description, billing_reason, paid_at, created_at)
+  select m.id, m.sub_id, m.price,
+         (case when m.pattern = 'p' and g = m.months then 'failed' else 'paid' end)::public.payment_status,
+         'Monthly membership', case when g = 0 then 'subscription_create' else 'subscription_cycle' end,
+         case when m.pattern = 'p' and g = m.months then null else m.started + make_interval(months => g) end,
+         m.started + make_interval(months => g)
+    from _m m, generate_series(0, m.months) g
+   where m.started + make_interval(months => g) <= coalesce(m.ended, now());
 
-  -- Six weeks of past classes with attendance (for history and charts).
-  for d in 1..42 loop
+  -- Nine weeks of past classes with attendance.
+  for d in 1..63 loop
     v_day := v_today - d;
     v_iso := extract(isodow from v_day)::int;
     continue when v_iso = 7;
-    v_times := case when v_iso = 6 then array['08:30'::time]
-                    when v_iso in (2, 4) then array['05:45'::time, '06:45', '18:00']
-                    else array['05:45'::time, '06:45'] end;
-    foreach v_t in array v_times loop
-      v_cap := case when v_iso = 6 then 30 else 16 end;
-      v_starts := (v_day + v_t) at time zone 'Europe/London';
-      select id into v_sched from public.class_schedules
-       where weekday = v_iso and start_time = v_t order by created_at limit 1;
+    for r in select s.t, s.w, cs.id as sched, cs.capacity, cs.duration_minutes
+               from _slot s
+               left join lateral (select x.id, x.capacity, x.duration_minutes
+                                    from public.class_schedules x
+                                   where x.weekday = s.iso and x.start_time = s.t order by x.created_at limit 1) cs on true
+              where s.iso = v_iso loop
+      v_starts := (v_day + r.t) at time zone 'Europe/London';
       insert into public.class_sessions (class_id, schedule_id, session_date, starts_at, ends_at, capacity)
-      values ('00000000-0000-4000-8000-000000000001', v_sched, v_day, v_starts,
-              v_starts + make_interval(mins => case when v_iso = 6 then 60 else 45 end), v_cap)
+      values ('00000000-0000-4000-8000-000000000001', r.sched, v_day, v_starts,
+              v_starts + make_interval(mins => coalesce(r.duration_minutes, 45)), coalesce(r.capacity, 16))
       on conflict do nothing
       returning id into v_sess;
       continue when v_sess is null;
-      v_n := least(20, floor(v_cap * (0.45 + ((d * 7 + v_iso) % 5) / 10.0))::int);
-      k := 0;
-      for r in select u from unnest(v_ids) u order by random() limit v_n loop
-        k := k + 1;
-        insert into public.bookings (session_id, user_id, status, booked_at)
-        values (v_sess, r.u, (case when k % 9 = 0 then 'no_show' else 'attended' end)::public.booking_status, v_starts - interval '2 days');
-      end loop;
-      if d < 21 and random() > 0.4 then
-        insert into public.bookings (session_id, user_id, status, booked_at)
-        values (v_sess, v_member, 'attended', v_starts - interval '2 days') on conflict do nothing;
-      end if;
+      insert into public.bookings (session_id, user_id, status, booked_at, source)
+      select v_sess, a.id, (case when random() < 0.04 then 'no_show' else 'attended' end)::public.booking_status,
+             v_starts - make_interval(hours => 6 + (random() * 60)::int), 'member'
+        from (select m.id
+                from _m m
+               where m.started <= v_starts and (m.ended is null or m.ended > v_starts)
+                 and (m.all_days or v_iso = any (m.days))
+                 and not (m.pattern = 'L' and d <= m.param)
+                 and not (m.pattern = 'n' and d <= 12)
+                 and random() < (case when m.pattern = 'd' and d <= 28 then m.freq * 0.4
+                                      when m.pattern = 'c' and d <= 28 then 0.7
+                                      when m.pattern = 'n' then 1.2
+                                      else m.freq end) * r.w / m.weight
+               order by random()
+               limit coalesce(r.capacity, 16)) a;
     end loop;
   end loop;
 
-  -- Upcoming bookings, respecting each member's plan and status.
+  -- Upcoming bookings for the next eight days, respecting each member's plan.
   perform public.generate_sessions(28);
-  i := 0;
-  for r in select id, capacity from public.class_sessions
-            where starts_at > now() and status = 'scheduled' order by starts_at limit 14 loop
-    i := i + 1;
-    v_n := case when i = 2 then r.capacity else floor(r.capacity * (0.3 + (i % 4) * 0.15))::int end;
-    insert into public.bookings (session_id, user_id, source)
-    select r.id, u, 'admin'
-      from unnest(v_ids) u
-     where public.booking_ineligibility_reason(u, r.id) is null
-     limit v_n;
+  for r in select cs.id, cs.capacity, cs.starts_at, extract(isodow from (cs.starts_at at time zone 'Europe/London'))::int as iso
+             from public.class_sessions cs
+            where cs.starts_at > now() and cs.starts_at < now() + interval '8 days' and cs.status = 'scheduled'
+            order by cs.starts_at loop
+    insert into public.bookings (session_id, user_id, source, booked_at)
+    select r.id, a.id, 'member', least(now(), r.starts_at - interval '3 days')
+      from (select m.id
+              from _m m join _slot s on s.iso = r.iso and s.t = (r.starts_at at time zone 'Europe/London')::time
+             where m.pattern not in ('x', 'L', 'n', 'c')
+               and public.booking_ineligibility_reason(m.id, r.id) is null
+               and (m.i = 0 and r.iso in (1, 3) or random() < (case when m.pattern = 'd' then 0.6 else m.freq end) * s.w / m.weight * 0.85)
+             order by (m.i = 0) desc, random()
+             limit r.capacity) a;
   end loop;
+
+  -- Jamie's goals and six weeks of check-ins (this week left open for the demo).
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  values (v_jamie, 'Deadlift 100 kg', 'strength', 'kg', 70, 85, 100, false, v_today + 70, v_week - 45) returning id into g1;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  values (v_jamie, 'Get down to 80 kg', 'body', 'kg', 84, 81.8, 80, true, v_today + 40, v_week - 45) returning id into g2;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  values (v_jamie, '5k in under 25 minutes', 'fitness', 'min', 28.5, 26.4, 25, true, v_today + 90, v_week - 45) returning id into g3;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, created_at)
+  values (v_jamie, 'Train 3 times a week for 8 weeks', 'habit', 'weeks', 0, 6, 8, false, v_week - 45) returning id into g4;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, status, achieved_at, created_at)
+  values (v_jamie, 'Hold a 2-minute plank', 'strength', 'sec', 60, 120, 120, 'achieved', ((v_week - 15) + time '19:40') at time zone 'Europe/London', v_week - 45) returning id into g5;
+
+  for r in select * from (values
+      (6, 3, 3, 3, 83.6, 72.5, 28.1, 'Got back into a routine — three classes this week.', 'Lower back felt tight after deadlifts.',
+          'Great start Jamie. Drop the deadlift back to 70 for a week and focus on bracing — I''ll show you on Monday.', 60),
+      (5, 4, 3, 4, 83.1, 75.0, 27.8, 'Back felt fine. Hit 75 kg for 5.', 'Sleep has been poor with work.',
+          'Nice work. On short-sleep nights swap the 05:45 for 06:45 — it still counts.', 90),
+      (4, 4, 4, 4, 82.9, 77.5, 27.5, 'Ran 5k in 27:30 on Saturday.', null,
+          'That''s a minute off already. Keep the Saturday run going after class.', 75),
+      (3, 3, 3, 3, 82.4, 80.0, 27.0, 'Plank for 2 minutes — done!', 'Ate badly over the weekend.',
+          'Huge — that''s a goal ticked. One weekend doesn''t undo a good week; back to normal on Monday.', 50),
+      (2, 4, 4, 5, 82.0, 82.5, 26.8, 'Deadlift 82.5 felt smooth.', 'Knees a bit sore after Saturday.',
+          'Good. Five minutes on the bike before Saturday''s class, and tell me if it sticks around.', 110),
+      (1, 5, 4, 5, 81.8, 85.0, 26.4, 'Best week yet — three classes and under 82 kg.', 'Want to push the deadlift but not sure how fast.',
+          null, 0)
+    ) as x(wk, energy, sleep, mood, weight, dl, run, wins, struggles, reply, reply_after) loop
+    insert into public.check_ins (user_id, week_start, energy, sleep, mood, body_weight_kg, wins, struggles,
+                                  coach_reply, coach_replied_at, coach_id, created_at)
+    values (v_jamie, v_week - 7 * r.wk, r.energy, r.sleep, r.mood, r.weight, r.wins, r.struggles,
+            r.reply, case when r.reply is not null then ((v_week - 7 * r.wk + 6) + time '20:00' + make_interval(mins => r.reply_after)) at time zone 'Europe/London' end,
+            case when r.reply is not null then v_owner end,
+            ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London')
+    returning id into v_ci;
+    insert into public.goal_progress (goal_id, user_id, check_in_id, value, recorded_at)
+    values (g1, v_jamie, v_ci, r.dl, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London'),
+           (g2, v_jamie, v_ci, r.weight, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London'),
+           (g3, v_jamie, v_ci, r.run, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London'),
+           (g4, v_jamie, v_ci, 7 - r.wk, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London');
+  end loop;
+
+  -- A few other members set goals and check in too; some are waiting for a reply.
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  select m.id, x.title, x.cat, x.unit, x.s, x.c, x.t, x.lower, v_today + x.days, now() - interval '40 days'
+    from (values (1, 'Back squat 1.5× bodyweight', 'strength', 'kg', 80, 92.5, 100, false, 60),
+                 (1, 'Ten strict pull-ups', 'strength', 'reps', 4, 7, 10, false, 45),
+                 (12, 'Half marathon under 1:50', 'fitness', 'min', 125, 116, 110, true, 120),
+                 (19, 'Lose 5 kg before summer', 'body', 'kg', 72, 69.5, 67, true, 150),
+                 (23, 'Train four times a week', 'habit', 'sessions', 2, 3, 4, false, 30),
+                 (26, 'Row 2k under 8 minutes', 'fitness', 'min', 8.9, 8.4, 8, true, 50)) as x(i, title, cat, unit, s, c, t, lower, days)
+    join _m m on m.i = x.i;
+
+  insert into public.check_ins (user_id, week_start, energy, sleep, mood, wins, struggles, coach_reply, coach_replied_at, coach_id, created_at)
+  select m.id, v_week - 7 * x.wk, x.e, x.sl, x.mo, x.wins, x.struggles, x.reply,
+         case when x.reply is not null then ((v_week - 7 * x.wk + 7) + time '08:15') at time zone 'Europe/London' end,
+         case when x.reply is not null then v_owner end,
+         least(now() - interval '2 hours', ((v_week - 7 * x.wk + 6) + time '18:45') at time zone 'Europe/London')
+    from (values
+      (1, 0, 4, 4, 4, 'Squatted 92.5 for a triple.', null, null),
+      (12, 0, 3, 2, 3, 'Long run of 16 km on Sunday.', 'Shins sore — wondering if I should rest.', null),
+      (19, 0, 4, 3, 4, 'Down another half kilo.', 'Struggling with evening snacking.', null),
+      (1, 1, 4, 3, 4, 'Seven pull-ups in a row!', 'Busy week, only made three classes.', 'Seven is brilliant. Three classes in a busy week is still a win.'),
+      (6, 1, 3, 3, 3, 'Made every class I booked.', 'Shoulder niggle on overhead press.', 'Let''s swap to landmine press for two weeks — mention it to the coach on the floor.'),
+      (9, 1, 4, 4, 4, 'Felt strong on the Saturday session.', null, null),
+      (12, 1, 4, 4, 5, 'Half-marathon pace run felt easy.', null, 'Great sign. Keep one easy week before race day.'),
+      (24, 1, 2, 2, 3, null, 'Work has been brutal, energy is low.', null),
+      (19, 2, 3, 3, 3, 'Tried the Tuesday evening class.', 'Hard to get there on time from work.', 'Glad you tried it — Thursday 18:00 is usually quieter if that helps.'),
+      (23, 4, 4, 3, 4, 'Four classes this week.', null, 'Superb — that''s your goal hit for the week.'),
+      (23, 5, 3, 3, 3, 'Back into it after a holiday.', 'Legs very sore.', 'Expected after a break — it settles within a week.'),
+      (23, 6, 4, 4, 4, 'Joined and loving it.', null, 'Welcome to KORE, Duncan!')
+    ) as x(i, wk, e, sl, mo, wins, struggles, reply)
+    join _m m on m.i = x.i;
 
   -- Don't email anyone about demo data.
   update public.notifications set status = 'skipped' where status = 'pending';

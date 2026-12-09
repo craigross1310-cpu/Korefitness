@@ -4,6 +4,20 @@ A members' app and owner dashboard for KORE Fitness Glasgow. Members join, pay m
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Supabase (Postgres, Auth, Row Level Security) · Stripe Billing · Resend (email) · Vercel
 
+## Packages
+
+The same codebase runs as three packages, chosen with one server-side setting, `KORE_TIER`:
+
+| | **Minimum** (`minimum`) | **Pro** (`pro`) | **Premium** (`premium`, default) |
+|---|---|---|---|
+| Class booking, memberships, Stripe payments, owner dashboard, emails | ✓ | ✓ | ✓ |
+| Member goals with progress, weekly check-ins, coach replies, owner check-in inbox | | ✓ | ✓ |
+| Business insights (revenue, joins & leavers, churn rate, class fill) and churn-risk alerts | | | ✓ |
+
+Features outside the package are hidden from navigation and their pages return 404. The database is the same for all three, so upgrading is a one-line change with no data migration.
+
+`DEMO_MODE=1` adds one-tap demo logins on the sign-in page and a slim "Demo" strip with a link to `/packages`, which compares the three. Set `DEMO_URL_MINIMUM`, `DEMO_URL_PRO` and `DEMO_URL_PREMIUM` to link the comparison page to each demo. Leave `DEMO_MODE` unset in production.
+
 ---
 
 ## What's included
@@ -13,6 +27,7 @@ A members' app and owner dashboard for KORE Fitness Glasgow. Members join, pay m
 - **Book a class:** weekly timetable with live spaces ("8 / 16 spaces remaining"). Members can book, cancel, and join or leave the waiting list. Classes outside a member's plan are shown but locked.
 - **Membership:** join with Stripe Checkout, upgrade or downgrade, cancel at the end of the period, resume, update the card, and see invoices (Stripe Customer Portal).
 - **My bookings:** upcoming and past classes, plus waiting-list positions.
+- **Progress** *(Pro, Premium)*: set goals, a weekly check-in (energy, sleep, mood, weight, wins, struggles, goal progress), a weight trend, a training streak and the coach's replies.
 - **Profile:** personal and emergency-contact details, email and password, and email preferences.
 
 ### Owner dashboard (`/admin`, admins only)
@@ -31,6 +46,8 @@ A members' app and owner dashboard for KORE Fitness Glasgow. Members join, pay m
   - Edit name, description, included classes, and whether a plan is open to new members.
   - **Change a price safely.** New members pay the new price. Existing members keep theirs unless the owner ticks a box to move them, and then only from their next renewal.
 - **Payments:** income, failed payments, and members whose payments need attention.
+- **Check-ins** *(Pro, Premium)*: an inbox of members' weekly check-ins with their goal progress; reply and the member is emailed.
+- **Insights** *(Premium)*: monthly revenue, members joined and left, 90-day churn, average membership length, how full each class slot is, and a ranked list of members who might leave, with the reasons and one-tap email or call.
 - **Settings:** contact details (email, phone, WhatsApp, Instagram, address, Google Maps), booking rules, email queue, and connection status. **Contact fields start empty.** Anything left blank is hidden on the site.
 
 ### Booking rules enforced in the database
@@ -71,7 +88,7 @@ Requirements: Node 22+, Docker (for local Supabase).
 npm install
 cp .env.example .env.local          # then fill in from `npm run db:start` output
 npm run db:start                    # local Supabase (Postgres, Auth, Mailpit)
-npx tsx scripts/seed-demo.ts        # optional: demo owner, members, bookings, payments
+npm run seed:demo                   # optional: demo owner, 48 members, history, goals, check-ins
 npm run dev                         # http://localhost:3000
 ```
 
@@ -97,13 +114,14 @@ npm test            # unit tests: London time & DST, labels, error copy, email t
 npm run test:db     # database tests against local Supabase (needs `npm run db:start`)
 ```
 
-The database tests (58) cover:
+The database tests (69) cover:
 - every plan × weekday combination, missing memberships, payment problems, and suspended accounts;
 - the booking window, capacity, and releasing a space on cancellation;
 - 20 people racing for the last space (exactly one succeeds), and double-clicks;
 - cancellation cut-offs, waiting-list order and auto-promotion, and notifications;
 - RLS isolation between members and anonymous access;
 - every timetable change: moving a time keeps bookings and notifies; changing the day, future-dated changes, capacity increases filling from the waiting list, pausing, cancelling or reinstating, one-offs, and deletion;
+- goals (privacy, the six-goal limit), weekly check-ins (progress, auto-achieved goals, locking once the coach replies) and churn scoring, with owner-only analytics;
 - Stripe webhooks: checkout, first payment, a failed payment blocking booking, recovery, upgrades, out-of-order events, duplicate deliveries, renewal reminders, and cancellation.
 
 ---
@@ -165,6 +183,13 @@ NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run make-admin --
 ```
 
 Then open `/admin` and go to **Settings** to add the gym's contact details and address. Add `--revoke` to turn an admin back into a member.
+
+
+### Demo sites (sample data, one Supabase project for all three packages)
+1. Create a **separate** Supabase project for demos (never use the live one).
+2. In its SQL Editor, paste all of `supabase/demo/kore-demo-setup.sql` and run it once. It sets up the database and loads the sample gym. Rebuild that file with `scripts/build-demo-sql.sh` after changing a migration or `supabase/demo/seed.sql`.
+3. Under Authentication → URL Configuration, add each demo's address to Redirect URLs.
+4. Create one Vercel project per package from this repository, each with the Supabase variables plus `KORE_TIER`, `DEMO_MODE=1`, `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET` and the three `DEMO_URL_*` addresses.
 
 ---
 

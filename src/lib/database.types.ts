@@ -49,6 +49,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"check_ins": {
+                  Row: {
+                    "body_weight_kg": number | null,"coach_id": string | null,"coach_replied_at": string | null,"coach_reply": string | null,"created_at": string,"energy": number,"id": string,"mood": number,"sleep": number,"struggles": string | null,"updated_at": string,"user_id": string,"week_start": string,"wins": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body_weight_kg"?: number | null,"coach_id"?: string | null,"coach_replied_at"?: string | null,"coach_reply"?: string | null,"created_at"?: string,"energy": number,"id"?: string,"mood": number,"sleep": number,"struggles"?: string | null,"updated_at"?: string,"user_id": string,"week_start": string,"wins"?: string | null
+                  }
+                  Update: {
+                    "body_weight_kg"?: number | null,"coach_id"?: string | null,"coach_replied_at"?: string | null,"coach_reply"?: string | null,"created_at"?: string,"energy"?: number,"id"?: string,"mood"?: number,"sleep"?: number,"struggles"?: string | null,"updated_at"?: string,"user_id"?: string,"week_start"?: string,"wins"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "check_ins_coach_id_fkey"
+      columns: ["coach_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "check_ins_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"class_schedules": {
                   Row: {
                     "capacity": number,"class_id": string,"created_at": string,"duration_minutes": number,"effective_from": string,"effective_until": string | null,"id": string,"is_active": boolean,"start_time": string,"updated_at": string,"weekday": number
@@ -109,6 +135,38 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"goal_progress": {
+                  Row: {
+                    "check_in_id": string | null,"goal_id": string,"id": string,"recorded_at": string,"user_id": string,"value": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "check_in_id"?: string | null,"goal_id": string,"id"?: string,"recorded_at"?: string,"user_id": string,"value": number
+                  }
+                  Update: {
+                    "check_in_id"?: string | null,"goal_id"?: string,"id"?: string,"recorded_at"?: string,"user_id"?: string,"value"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "goal_progress_check_in_id_fkey"
+      columns: ["check_in_id"]
+isOneToOne: false
+      referencedRelation: "check_ins"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "goal_progress_goal_id_fkey"
+      columns: ["goal_id"]
+isOneToOne: false
+      referencedRelation: "member_goals"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "goal_progress_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"gym_settings": {
                   Row: {
                     "about": string | null,"address_line1": string | null,"address_line2": string | null,"booking_window_days": number,"cancellation_cutoff_minutes": number,"city": string | null,"contact_email": string | null,"google_maps_url": string | null,"gym_name": string,"id": number,"instagram_handle": string,"instagram_url": string,"phone": string | null,"postcode": string | null,"sessions_generated_through": string | null,"tagline": string | null,"updated_at": string,"waitlist_auto_promote_cutoff_minutes": number,"whatsapp_number": string | null
@@ -122,6 +180,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"member_goals": {
+                  Row: {
+                    "achieved_at": string | null,"category": string,"created_at": string,"current_value": number | null,"id": string,"lower_is_better": boolean,"start_value": number | null,"status": Database["public"]['Enums']["goal_status"],"target_date": string | null,"target_value": number | null,"title": string,"unit": string | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "achieved_at"?: string | null,"category"?: string,"created_at"?: string,"current_value"?: number | null,"id"?: string,"lower_is_better"?: boolean,"start_value"?: number | null,"status"?: Database["public"]['Enums']["goal_status"],"target_date"?: string | null,"target_value"?: number | null,"title": string,"unit"?: string | null,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "achieved_at"?: string | null,"category"?: string,"created_at"?: string,"current_value"?: number | null,"id"?: string,"lower_is_better"?: boolean,"start_value"?: number | null,"status"?: Database["public"]['Enums']["goal_status"],"target_date"?: string | null,"target_value"?: number | null,"title"?: string,"unit"?: string | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_goals_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"membership_plans": {
                   Row: {
@@ -317,6 +395,11 @@ isOneToOne: false
 "admin_cancel_session":
 { Args: { "p_notify"?: boolean,"p_reason"?: string,"p_session_id": string }; Returns: undefined
                            },
+"admin_churn_risk":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "cancel_at_period_end": boolean,"days_since_visit": number,"email": string,"full_name": string,"last_visit": string,"level": string,"phone": string,"plan_name": string,"price_pence": number,"reasons": (string)[],"score": number,"subscription_status": Database["public"]['Enums']["subscription_status"],"tenure_days": number,"upcoming": number,"user_id": string,"visits_prior": number,"visits_recent": number
+            }[]
+                           },
 "admin_create_schedule":
 { Args: { "p_capacity": number,"p_class_id": string,"p_duration_minutes": number,"p_effective_from"?: string,"p_effective_until"?: string,"p_start_time": string,"p_weekday": number }; Returns: {
               "capacity": number,
@@ -369,6 +452,9 @@ isOneToOne: false
 "admin_end_manual_membership":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"admin_insights":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_overview_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -400,6 +486,9 @@ isOneToOne: false
                            },
 "admin_remove_waitlist_entry":
 { Args: { "p_entry_id": string }; Returns: undefined
+                           },
+"admin_reply_check_in":
+{ Args: { "p_check_in_id": string,"p_reply": string }; Returns: undefined
                            },
 "admin_set_attendance":
 { Args: { "p_booking_id": string,"p_status": Database["public"]['Enums']["booking_status"] }; Returns: undefined
@@ -557,6 +646,9 @@ isOneToOne: false
 "leave_waitlist":
 { Args: { "p_session_id": string }; Returns: undefined
                            },
+"london_week_start":
+{ Args: { "p_at"?: string }; Returns: string
+                           },
 "my_waitlist_positions":
 { Args: Record<PropertyKey, never>; Returns: {
               "entry_id": string,"session_id": string,"waitlist_position": number
@@ -571,12 +663,21 @@ isOneToOne: false
 "retire_schedule_sessions":
 { Args: { "p_from": string,"p_reason": string,"p_schedule_id": string }; Returns: Json
                            },
+"save_goal":
+{ Args: { "p_category": string,"p_goal_id": string,"p_lower_is_better": boolean,"p_start_value": number,"p_target_date": string,"p_target_value": number,"p_title": string,"p_unit": string }; Returns: string
+                           },
 "session_payload":
 { Args: { "p_session_id": string }; Returns: Json
+                           },
+"set_goal_status":
+{ Args: { "p_goal_id": string,"p_status": Database["public"]['Enums']["goal_status"] }; Returns: undefined
+                           },
+"submit_check_in":
+{ Args: { "p_body_weight": number,"p_energy": number,"p_mood": number,"p_progress"?: Json,"p_sleep": number,"p_struggles": string,"p_wins": string }; Returns: string
                            }
           }
           Enums: {
-            "account_status": "active"|"suspended","booking_status": "confirmed"|"cancelled"|"attended"|"no_show","notification_channel": "email"|"sms","notification_status": "pending"|"processing"|"sent"|"failed"|"skipped","payment_status": "pending"|"paid"|"failed"|"refunded"|"void","session_status": "scheduled"|"cancelled","subscription_status": "incomplete"|"incomplete_expired"|"trialing"|"active"|"past_due"|"canceled"|"unpaid"|"paused","user_role": "member"|"admin","waitlist_status": "waiting"|"promoted"|"cancelled"|"expired"
+            "account_status": "active"|"suspended","booking_status": "confirmed"|"cancelled"|"attended"|"no_show","goal_status": "active"|"achieved"|"archived","notification_channel": "email"|"sms","notification_status": "pending"|"processing"|"sent"|"failed"|"skipped","payment_status": "pending"|"paid"|"failed"|"refunded"|"void","session_status": "scheduled"|"cancelled","subscription_status": "incomplete"|"incomplete_expired"|"trialing"|"active"|"past_due"|"canceled"|"unpaid"|"paused","user_role": "member"|"admin","waitlist_status": "waiting"|"promoted"|"cancelled"|"expired"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -696,7 +797,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "account_status": ["active", "suspended"],"booking_status": ["confirmed", "cancelled", "attended", "no_show"],"notification_channel": ["email", "sms"],"notification_status": ["pending", "processing", "sent", "failed", "skipped"],"payment_status": ["pending", "paid", "failed", "refunded", "void"],"session_status": ["scheduled", "cancelled"],"subscription_status": ["incomplete", "incomplete_expired", "trialing", "active", "past_due", "canceled", "unpaid", "paused"],"user_role": ["member", "admin"],"waitlist_status": ["waiting", "promoted", "cancelled", "expired"]
+            "account_status": ["active", "suspended"],"booking_status": ["confirmed", "cancelled", "attended", "no_show"],"goal_status": ["active", "achieved", "archived"],"notification_channel": ["email", "sms"],"notification_status": ["pending", "processing", "sent", "failed", "skipped"],"payment_status": ["pending", "paid", "failed", "refunded", "void"],"session_status": ["scheduled", "cancelled"],"subscription_status": ["incomplete", "incomplete_expired", "trialing", "active", "past_due", "canceled", "unpaid", "paused"],"user_role": ["member", "admin"],"waitlist_status": ["waiting", "promoted", "cancelled", "expired"]
           }
         }
 } as const

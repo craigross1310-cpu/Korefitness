@@ -2,6 +2,12 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { formatMoney } from "@/lib/format";
+
+const axisMoney = (pence: number) => {
+  const pounds = pence / 100;
+  return pounds >= 1000 ? `£${(pounds / 1000).toFixed(pounds % 1000 === 0 ? 0 : 1)}k` : `£${pounds}`;
+};
 
 /**
  * Single-series vertical bar chart (one hue — magnitude only, so no legend).
@@ -11,14 +17,18 @@ import { cn } from "@/lib/cn";
 export function ColumnChart({
   data,
   unit,
+  money = false,
   height = 180,
 }: {
   data: { label: string; sublabel?: string; value: number }[];
   /** Serialisable so a Server Component can pass it: e.g. { one: "booking", other: "bookings" }. */
-  unit: { one: string; other: string };
+  unit?: { one: string; other: string };
+  /** Values are pence; labels show pounds. */
+  money?: boolean;
   height?: number;
 }) {
-  const label = (v: number) => `${v} ${v === 1 ? unit.one : unit.other}`;
+  const label = (v: number) => (money ? formatMoney(v, "gbp", { compact: true }) : unit ? `${v} ${v === 1 ? unit.one : unit.other}` : String(v));
+  const short = (v: number) => (money ? axisMoney(v) : String(v));
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...data.map((d) => d.value));
   const step = niceStep(max);
@@ -29,9 +39,9 @@ export function ColumnChart({
     <figure className="relative">
       <div className="flex gap-3">
         {/* y-axis */}
-        <div className="relative w-7 shrink-0 text-right" style={{ height }} aria-hidden>
+        <div className={cn("relative shrink-0 text-right", money ? "w-10" : "w-7")} style={{ height }} aria-hidden>
           {ticks.map((t) => (
-            <span key={t} className="tabular absolute right-0 -translate-y-1/2 text-[11px] text-ash" style={{ bottom: `${(t / top) * 100}%`, transform: "translateY(50%)" }}>{t}</span>
+            <span key={t} className="tabular absolute right-0 -translate-y-1/2 text-[11px] text-ash" style={{ bottom: `${(t / top) * 100}%`, transform: "translateY(50%)" }}>{short(t)}</span>
           ))}
         </div>
         <div className="relative flex-1">
@@ -66,7 +76,7 @@ export function ColumnChart({
                     style={{ height: `${Math.max(h, d.value > 0 ? 1.5 : 0)}%` }}
                   />
                   {last && hover === null && (
-                    <span className="tabular absolute -translate-y-1.5 text-[11px] font-semibold" style={{ bottom: `${h}%` }}>{d.value}</span>
+                    <span className="tabular absolute -translate-y-1.5 whitespace-nowrap text-[11px] font-semibold" style={{ bottom: `${h}%` }}>{money ? label(d.value) : d.value}</span>
                   )}
                   {hover === i && (
                     <div className="pointer-events-none absolute z-10 -translate-y-2 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-[11px] text-white shadow-lift" style={{ bottom: `${h}%` }}>

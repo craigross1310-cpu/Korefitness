@@ -11,6 +11,7 @@ import { fail, ok, type ActionState } from "@/lib/action-state";
 import { dispatchNotifications } from "@/lib/notifications/dispatch";
 import { env, isStripeConfigured } from "@/lib/env";
 import { getMembership } from "@/lib/data/member";
+import { getFeatures } from "@/lib/tier";
 
 function afterChange() {
   revalidatePath("/", "layout");
@@ -243,4 +244,89 @@ export async function markNotificationsRead() {
   const supabase = await createClient();
   await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("user_id", profile.id).is("read_at", null);
   revalidatePath("/dashboard");
+}
+
+// ---------------------------------------------------------------------------
+// Goals & weekly check-ins (Pro and Premium packages)
+// ---------------------------------------------------------------------------
+const num = (v: FormDataEntryValue | null) => {
+  const s = String(v ?? "").trim().replace(",", ".");
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+};
+
+const goalSchema = z.object({
+  title: z.string().trim().min(2, "Give your goal a short name").max(120),
+  category: z.enum(["strength", "fitness", "body", "habit", "other"]),
+  unit: z.string().trim().max(20),
+  target_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")),
+});
+
+export async function saveGoal(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireProfile();
+  if (!getFeatures().goals) return fail("Goals aren't part of this package.");
+  const parsed = goalSchema.safeParse(Object.fromEntries(form));
+  if (!parsed.success) return fail("Please check the highlighted fields.", { title: parsed.error.issues[0]?.message ?? "Invalid" });
+  const start = num(form.get("start_value"));
+  const target = num(form.get("target_value"));
+  if (Number.isNaN(start) || Number.isNaN(target)) return fail("Numbers only for start and target.");
+  if ((start === null) !== (target === null)) return fail("Add both a starting point and a target, or leave both blank.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_goal", {
+    p_goal_id: (String(form.get("goal_id") ?? "") || null) as string,
+    p_title: parsed.data.title,
+    p_category: parsed.data.category,
+    p_unit: parsed.data.unit,
+    p_start_value: start as number,
+    p_target_value: target as number,
+    p_lower_is_better: start !== null && target !== null && target < start,
+    p_target_date: (parsed.data.target_date || null) as string,
+  });
+  if (error) return fail(friendlyError(error));
+  revalidatePath("/progress");
+  revalidatePath("/dashboard");
+  return ok(form.get("goal_id") ? "Goal updated." : "Goal added. Log progress in your weekly check-in.");
+}
+
+export async function setGoalStatus(goalId: string, status: "active" | "achieved" | "archived"): Promise<ActionState> {
+  await requireProfile();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_goal_status", { p_goal_id: goalId, p_status: status });
+  if (error) return fail(friendlyError(error));
+  revalidatePath("/progress");
+  revalidatePath("/dashboard");
+  return ok(status === "achieved" ? "Goal achieved — brilliant work." : status === "archived" ? "Goal removed." : "Goal is active again.");
+}
+
+export async function submitCheckIn(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireProfile();
+  if (!getFeatures().goals) return fail("Check-ins aren't part of this package.");
+  const rating = (k: string) => Number(form.get(k));
+  const [energy, sleep, mood] = [rating("energy"), rating("sleep"), rating("mood")];
+  if (![energy, sleep, mood].every((n) => Number.isInteger(n) && n >= 1 && n <= 5)) {
+    return fail("Pick a score for energy, sleep and mood.");
+  }
+  const weight = num(form.get("body_weight"));
+  if (Number.isNaN(weight) || (weight !== null && (weight < 30 || weight > 300))) return fail("Enter your weight in kg, or leave it blank.");
+  const progress: { goal_id: string; value: number }[] = [];
+  for (const [k, v] of form.entries()) {
+    if (!k.startsWith("goal_")) continue;
+    const n = num(v);
+    if (Number.isNaN(n)) return fail("Goal progress needs to be a number.");
+    if (n !== null) progress.push({ goal_id: k.slice(5), value: n });
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_check_in", {
+    p_energy: energy,
+    p_sleep: sleep,
+    p_mood: mood,
+    p_body_weight: weight as number,
+    p_wins: String(form.get("wins") ?? ""),
+    p_struggles: String(form.get("struggles") ?? ""),
+    p_progress: progress,
+  });
+  if (error) return fail(friendlyError(error));
+  afterChange();
+  return ok("Check-in sent. Your coach will reply this week.");
 }

@@ -15,6 +15,8 @@ import { ClassCard } from "@/components/member/class-card";
 import { ContactLinks } from "@/components/member/contact-card";
 import { KoreLogo } from "@/components/brand/logo";
 import { MembershipStatusBadge } from "@/components/member/membership-status";
+import { getFeatures } from "@/lib/tier";
+import { getProgress, goalPercent } from "@/lib/data/progress";
 
 export const metadata: Metadata = { title: "Home" };
 
@@ -42,6 +44,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     getMyNotifications(profile.id, 4),
   ]);
   const access = membershipAccess(profile.status, membership);
+  const progress = getFeatures().goals ? await getProgress(profile.id) : null;
   const today = londonDateKey();
   const sessions = await getTimetable({
     userId: profile.id,
@@ -192,6 +195,32 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
         </div>
 
         <div className="space-y-6">
+          {progress && (
+            <Card className="overflow-hidden">
+              <CardHeader title="Progress" action={<Link href="/progress" className="text-[13px] font-medium text-mute hover:text-ink">Open</Link>} />
+              <CardBody className="space-y-4">
+                <div className="flex items-center justify-between rounded-2xl bg-paper px-4 py-3 ring-1 ring-line">
+                  <span className="text-sm text-mute">Training streak</span>
+                  <span className="tabular font-semibold">{progress.streakWeeks} week{progress.streakWeeks === 1 ? "" : "s"}</span>
+                </div>
+                {progress.goals.filter((g) => g.status === "active").slice(0, 2).map((g) => {
+                  const pct = goalPercent(g);
+                  return (
+                    <div key={g.id}>
+                      <div className="flex justify-between gap-3 text-[14px]"><span className="truncate font-medium">{g.title}</span>{pct !== null && <span className="tabular text-mute">{pct}%</span>}</div>
+                      {pct !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bone"><div className="h-full rounded-full bg-ink" style={{ width: `${pct}%` }} /></div>}
+                    </div>
+                  );
+                })}
+                {progress.thisWeekCheckIn ? (
+                  <p className="text-[13px] text-mute">{progress.thisWeekCheckIn.coach_reply ? "Your coach has replied to this week's check-in." : "Checked in this week — your coach will reply soon."}</p>
+                ) : (
+                  <ButtonLink href="/progress#check-in" className="w-full">Do this week&apos;s check-in</ButtonLink>
+                )}
+              </CardBody>
+            </Card>
+          )}
+
           {/* Membership */}
           <Card className="overflow-hidden">
             <CardHeader title="Membership" action={<Link href="/membership" className="text-[13px] font-medium text-mute hover:text-ink">Manage</Link>} />

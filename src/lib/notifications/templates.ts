@@ -184,6 +184,25 @@ export function renderNotification(type: string, p: NotificationPayload, ctx: Re
         cta: { label: "Update payment details", url: url("/membership") },
         short: `Payment failed ${money(p.amount_pence)}`,
       };
+    case "check_in_reply":
+      return {
+        subject: "Your coach replied to your check-in",
+        heading: "Your coach replied",
+        lines: [String(p.reply ?? ""), "Keep it up — your next check-in opens on Monday."].filter(Boolean),
+        cta: { label: "See your progress", url: url("/progress") },
+        short: "Your coach replied to your check-in",
+      };
+    case "goal_achieved":
+      return {
+        subject: `Goal achieved: ${String(p.goal_title ?? "your goal")}`,
+        heading: "Goal achieved",
+        lines: [
+          `You've hit your goal${p.goal_title ? ` — ${String(p.goal_title)}` : ""}${p.value !== undefined && p.value !== null ? ` (${String(p.value)}${p.unit ? ` ${String(p.unit)}` : ""})` : ""}. That's the work paying off.`,
+          "Set your next goal while the momentum's there.",
+        ],
+        cta: { label: "Set a new goal", url: url("/progress") },
+        short: `Goal achieved: ${String(p.goal_title ?? "")}`,
+      };
     default:
       return {
         subject: `Update from ${ctx.gymName}`,

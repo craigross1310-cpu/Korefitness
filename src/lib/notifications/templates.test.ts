@@ -7,9 +7,9 @@ const ctx = { firstName: "Jamie", siteUrl: "https://kore.example", gymName: "KOR
 const sql = readdirSync(path.join(process.cwd(), "supabase/migrations"))
   .map((f) => readFileSync(path.join(process.cwd(), "supabase/migrations", f), "utf8"))
   .join("\n");
-const types = new Set([...sql.matchAll(/enqueue_notification\(\s*[\w.]+\s*,\s*'([a-z_]+)'/g)].map((m) => m[1]));
+const types = new Set([...sql.matchAll(/enqueue_notification\(\s*[\w.()]+\s*,\s*'([a-z_]+)'/g)].map((m) => m[1]));
 // Types chosen with `case … then 'a' else 'b' end` inside the call.
-for (const m of sql.matchAll(/enqueue_notification\(\s*[\w.]+\s*,\s*case ([^\n]+) end/g)) {
+for (const m of sql.matchAll(/enqueue_notification\(\s*[\w.()]+\s*,\s*case ([^\n]+) end/g)) {
   for (const t of m[1].matchAll(/(?:then|else) '([a-z_]+)'/g)) types.add(t[1]);
 }
 types.add("subscription_renewal_upcoming"); // queued from the Stripe webhook
@@ -18,7 +18,7 @@ const payload = { class_name: "KORE Class", date_label: "Monday 14 December", ti
 
 describe("notification templates", () => {
   it("covers every notification type the database queues", () => {
-    expect(types.size).toBeGreaterThanOrEqual(15);
+    expect(types.size).toBeGreaterThanOrEqual(17);
     for (const t of types) expect(renderNotification(t, payload, ctx).heading, t).not.toBe("Account update");
   });
   it("includes class, day and time in booking emails", () => {

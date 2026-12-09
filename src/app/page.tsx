@@ -9,6 +9,7 @@ import { PlanCard } from "@/components/member/plan-card";
 import { ContactLinks } from "@/components/member/contact-card";
 import { SiteHeader } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
+import { DemoBadge } from "@/components/site/demo-badge";
 
 async function getWeeklyTimes() {
   const supabase = await createClient();
@@ -35,6 +36,7 @@ export default async function HomePage() {
 
   return (
     <>
+      <DemoBadge />
       <SiteHeader instagramUrl={ig} />
       <main>
         {/* Hero */}

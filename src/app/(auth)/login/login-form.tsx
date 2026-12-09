@@ -10,7 +10,7 @@ import { ActionForm } from "@/components/ui/action-form";
 
 type DemoLogin = { label: string; hint: string; email: string; password: string };
 
-export function LoginForm({ next, linkExpired, demo }: { next?: string; linkExpired?: boolean; demo?: DemoLogin[] }) {
+export function LoginForm({ next, linkExpired, demo, packageName }: { next?: string; linkExpired?: boolean; demo?: DemoLogin[]; packageName?: string }) {
   const [state, action, pending] = useActionState(signIn, null);
   const formRef = useRef<HTMLDivElement>(null);
   const signInAs = (d: DemoLogin) => {
@@ -28,7 +28,10 @@ export function LoginForm({ next, linkExpired, demo }: { next?: string; linkExpi
 
       {demo && (
         <div className="mt-8 rounded-3xl bg-charcoal p-5 text-white">
-          <p className="eyebrow text-white/50">Demo</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="eyebrow text-white/50">Demo{packageName ? ` · ${packageName} package` : ""}</p>
+            <Link href="/packages" className="text-[12px] text-white/60 underline-offset-4 hover:text-white hover:underline">Compare packages</Link>
+          </div>
           <p className="mt-1.5 text-sm text-white/70">Explore the app with sample data — no sign-up needed.</p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {demo.map((d) => (

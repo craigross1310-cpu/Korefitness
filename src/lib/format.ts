@@ -59,6 +59,11 @@ export function isoWeekdayOfKey(key: string) {
   return js === 0 ? 7 : js;
 }
 
+/** Monday (YYYY-MM-DD) of the week containing a date key. */
+export function weekStartOfKey(key: string) {
+  return addDaysKey(key, 1 - isoWeekdayOfKey(key));
+}
+
 /** Converts a London wall-clock date + time into a UTC ISO string. */
 export function londonToUtcIso(dateKey: string, time: string) {
   const [y, m, d] = dateKey.split("-").map(Number);

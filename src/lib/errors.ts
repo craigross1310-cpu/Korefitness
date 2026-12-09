@@ -27,6 +27,12 @@ const MESSAGES: Record<string, string> = {
   member_not_found: "We couldn't find that member.",
   cannot_suspend_self: "You can't suspend your own account.",
   invalid_status: "That status isn't valid.",
+  too_many_goals: "You can have up to 6 active goals. Mark one achieved or remove one first.",
+  goal_not_found: "We couldn't find that goal.",
+  invalid_check_in: "Pick a score from 1 to 5 for energy, sleep and mood.",
+  check_in_locked: "Your coach has already replied to this week's check-in, so it can't be changed.",
+  reply_required: "Write a reply first.",
+  check_in_not_found: "We couldn't find that check-in.",
 };
 
 export function friendlyError(error: unknown, fallback = "Something went wrong. Please try again.") {

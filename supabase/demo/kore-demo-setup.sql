@@ -2038,129 +2038,773 @@ where not exists (select 1 from public.class_schedules);
 
 select public.generate_sessions(null);
 
+-- ===== 20261210000005_goals_insights.sql =====
+-- =============================================================================
+-- KORE Fitness — Pro: goals & weekly check-ins; Premium: insights & churn risk
+-- (Which features are shown is decided per deployment by KORE_TIER; the
+-- database supports all of them.)
+-- =============================================================================
+
+-- ---------------------------------------------------------------------------
+-- Goals & check-ins
+-- ---------------------------------------------------------------------------
+create type public.goal_status as enum ('active', 'achieved', 'archived');
+
+create table public.member_goals (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  title text not null check (char_length(title) between 2 and 120),
+  category text not null default 'fitness'
+    check (category in ('strength', 'fitness', 'body', 'habit', 'other')),
+  unit text check (unit is null or char_length(unit) <= 20),
+  start_value numeric(8, 2),
+  current_value numeric(8, 2),
+  target_value numeric(8, 2),
+  lower_is_better boolean not null default false,
+  target_date date,
+  status public.goal_status not null default 'active',
+  achieved_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index member_goals_user_idx on public.member_goals (user_id, status);
+create trigger member_goals_updated_at before update on public.member_goals
+  for each row execute function public.set_updated_at();
+
+create table public.check_ins (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  week_start date not null,                       -- Monday of the London week
+  energy smallint not null check (energy between 1 and 5),
+  sleep smallint not null check (sleep between 1 and 5),
+  mood smallint not null check (mood between 1 and 5),
+  body_weight_kg numeric(5, 1) check (body_weight_kg is null or body_weight_kg between 30 and 300),
+  wins text check (wins is null or char_length(wins) <= 1000),
+  struggles text check (struggles is null or char_length(struggles) <= 1000),
+  coach_reply text check (coach_reply is null or char_length(coach_reply) <= 2000),
+  coach_replied_at timestamptz,
+  coach_id uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, week_start)
+);
+create index check_ins_week_idx on public.check_ins (week_start desc);
+create index check_ins_unreplied_idx on public.check_ins (created_at) where coach_reply is null;
+create trigger check_ins_updated_at before update on public.check_ins
+  for each row execute function public.set_updated_at();
+
+create table public.goal_progress (
+  id uuid primary key default gen_random_uuid(),
+  goal_id uuid not null references public.member_goals (id) on delete cascade,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  check_in_id uuid references public.check_ins (id) on delete set null,
+  value numeric(8, 2) not null,
+  recorded_at timestamptz not null default now()
+);
+create index goal_progress_goal_idx on public.goal_progress (goal_id, recorded_at);
+
+-- Monday of the current London week.
+create or replace function public.london_week_start(p_at timestamptz default now())
+returns date
+language sql
+stable
+as $$
+  select (p_at at time zone 'Europe/London')::date
+         - (extract(isodow from (p_at at time zone 'Europe/London'))::int - 1);
+$$;
+
+-- Create or edit one of the signed-in member's goals.
+create or replace function public.save_goal(
+  p_goal_id uuid,
+  p_title text,
+  p_category text,
+  p_unit text,
+  p_start_value numeric,
+  p_target_value numeric,
+  p_lower_is_better boolean,
+  p_target_date date
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_id uuid;
+begin
+  if auth.uid() is null then
+    raise exception 'not_authenticated';
+  end if;
+
+  if p_goal_id is null then
+    if (select count(*) from public.member_goals where user_id = auth.uid() and status = 'active') >= 6 then
+      raise exception 'too_many_goals';
+    end if;
+    insert into public.member_goals (user_id, title, category, unit, start_value, current_value,
+                                     target_value, lower_is_better, target_date)
+    values (auth.uid(), trim(p_title), coalesce(p_category, 'fitness'), nullif(trim(p_unit), ''),
+            p_start_value, p_start_value, p_target_value, coalesce(p_lower_is_better, false), p_target_date)
+    returning id into v_id;
+  else
+    update public.member_goals
+       set title = trim(p_title),
+           category = coalesce(p_category, category),
+           unit = nullif(trim(p_unit), ''),
+           start_value = p_start_value,
+           current_value = coalesce(current_value, p_start_value),
+           target_value = p_target_value,
+           lower_is_better = coalesce(p_lower_is_better, false),
+           target_date = p_target_date
+     where id = p_goal_id and user_id = auth.uid()
+    returning id into v_id;
+    if v_id is null then
+      raise exception 'goal_not_found';
+    end if;
+  end if;
+  return v_id;
+end;
+$$;
+
+-- Mark a goal achieved / archived / active again.
+create or replace function public.set_goal_status(p_goal_id uuid, p_status public.goal_status)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not_authenticated';
+  end if;
+  if p_status = 'active'
+     and (select count(*) from public.member_goals where user_id = auth.uid() and status = 'active') >= 6 then
+    raise exception 'too_many_goals';
+  end if;
+  update public.member_goals
+     set status = p_status,
+         achieved_at = case when p_status = 'achieved' then coalesce(achieved_at, now()) else null end
+   where id = p_goal_id and user_id = auth.uid();
+  if not found then
+    raise exception 'goal_not_found';
+  end if;
+end;
+$$;
+
+-- Submit (or edit, until the coach replies) this week's check-in.
+-- p_progress: [{"goal_id": "...", "value": 92.5}, ...]
+create or replace function public.submit_check_in(
+  p_energy integer,
+  p_sleep integer,
+  p_mood integer,
+  p_body_weight numeric,
+  p_wins text,
+  p_struggles text,
+  p_progress jsonb default '[]'::jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_week date := public.london_week_start();
+  v_existing public.check_ins;
+  v_id uuid;
+  r record;
+  v_goal public.member_goals;
+  v_value numeric;
+begin
+  if auth.uid() is null then
+    raise exception 'not_authenticated';
+  end if;
+  if p_energy not between 1 and 5 or p_sleep not between 1 and 5 or p_mood not between 1 and 5 then
+    raise exception 'invalid_check_in';
+  end if;
+
+  select * into v_existing from public.check_ins where user_id = auth.uid() and week_start = v_week for update;
+  if found and v_existing.coach_reply is not null then
+    raise exception 'check_in_locked';
+  end if;
+
+  insert into public.check_ins (user_id, week_start, energy, sleep, mood, body_weight_kg, wins, struggles)
+  values (auth.uid(), v_week, p_energy, p_sleep, p_mood, p_body_weight,
+          nullif(trim(p_wins), ''), nullif(trim(p_struggles), ''))
+  on conflict (user_id, week_start) do update
+     set energy = excluded.energy, sleep = excluded.sleep, mood = excluded.mood,
+         body_weight_kg = excluded.body_weight_kg, wins = excluded.wins, struggles = excluded.struggles
+  returning id into v_id;
+
+  -- Goal progress: replace this check-in's entries, update current values.
+  delete from public.goal_progress where check_in_id = v_id;
+  for r in select * from jsonb_to_recordset(coalesce(p_progress, '[]'::jsonb)) as x(goal_id uuid, value numeric) loop
+    continue when r.value is null;
+    select * into v_goal from public.member_goals where id = r.goal_id and user_id = auth.uid() and status = 'active';
+    continue when not found;
+    v_value := r.value;
+    insert into public.goal_progress (goal_id, user_id, check_in_id, value) values (v_goal.id, auth.uid(), v_id, v_value);
+    update public.member_goals set current_value = v_value where id = v_goal.id;
+    if v_goal.target_value is not null
+       and ((not v_goal.lower_is_better and v_value >= v_goal.target_value)
+            or (v_goal.lower_is_better and v_value <= v_goal.target_value)) then
+      update public.member_goals set status = 'achieved', achieved_at = now() where id = v_goal.id;
+      perform public.enqueue_notification(
+        auth.uid(), 'goal_achieved',
+        jsonb_build_object('goal_title', v_goal.title, 'value', v_value, 'unit', v_goal.unit),
+        'goal_achieved:' || v_goal.id
+      );
+    end if;
+  end loop;
+
+  return v_id;
+end;
+$$;
+
+-- Coach (owner) replies to a check-in; the member is emailed.
+create or replace function public.admin_reply_check_in(p_check_in_id uuid, p_reply text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_ci public.check_ins;
+begin
+  perform public.assert_admin();
+  if coalesce(trim(p_reply), '') = '' then
+    raise exception 'reply_required';
+  end if;
+  update public.check_ins
+     set coach_reply = trim(p_reply), coach_replied_at = now(), coach_id = auth.uid()
+   where id = p_check_in_id
+  returning * into v_ci;
+  if not found then
+    raise exception 'check_in_not_found';
+  end if;
+  perform public.enqueue_notification(
+    v_ci.user_id, 'check_in_reply',
+    jsonb_build_object('week_start', v_ci.week_start, 'reply', left(v_ci.coach_reply, 600)),
+    'check_in_reply:' || v_ci.id || ':' || to_char(now(), 'YYYYMMDDHH24MISS')
+  );
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Churn risk
+-- ---------------------------------------------------------------------------
+-- Scores every member with a live membership from 0–100 using signals an
+-- owner would notice: fewer visits, a long gap, nothing booked, a failing
+-- payment, a scheduled cancellation, a slow start or lapsed check-ins.
+create or replace function public.admin_churn_risk()
+returns table (
+  user_id uuid,
+  full_name text,
+  email text,
+  phone text,
+  plan_name text,
+  price_pence integer,
+  subscription_status public.subscription_status,
+  cancel_at_period_end boolean,
+  score integer,
+  level text,
+  reasons text[],
+  last_visit timestamptz,
+  days_since_visit integer,
+  visits_recent integer,
+  visits_prior integer,
+  upcoming integer,
+  tenure_days integer
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  perform public.assert_admin();
+  return query
+  with subs as (
+    select distinct on (s.user_id) s.*
+      from public.subscriptions s
+     where s.status in ('active', 'trialing', 'past_due', 'unpaid')
+     order by s.user_id, s.created_at desc
+  ),
+  att as (
+    select b.user_id,
+           max(cs.starts_at) filter (where b.status in ('attended', 'confirmed') and cs.starts_at < now()) as last_visit,
+           count(*) filter (where b.status in ('attended', 'confirmed') and cs.starts_at < now()
+                              and cs.starts_at >= now() - interval '28 days')::int as recent,
+           count(*) filter (where b.status in ('attended', 'confirmed')
+                              and cs.starts_at < now() - interval '28 days'
+                              and cs.starts_at >= now() - interval '56 days')::int as prior,
+           count(*) filter (where b.status = 'confirmed' and cs.starts_at >= now())::int as upcoming,
+           count(*) filter (where b.status = 'no_show' and cs.starts_at >= now() - interval '28 days')::int as no_shows
+      from public.bookings b
+      join public.class_sessions cs on cs.id = b.session_id
+     group by b.user_id
+  ),
+  ci as (
+    select c.user_id, max(c.week_start) as last_week, count(*)::int as n
+      from public.check_ins c group by c.user_id
+  ),
+  base as (
+    select p.id, p.full_name, p.email, p.phone, mp.name as plan_name, s.price_pence, s.status,
+           s.cancel_at_period_end,
+           a.last_visit,
+           case when a.last_visit is null then null
+                else ((now() at time zone 'Europe/London')::date - (a.last_visit at time zone 'Europe/London')::date) end as gap,
+           coalesce(a.recent, 0) as recent, coalesce(a.prior, 0) as prior,
+           coalesce(a.upcoming, 0) as upcoming, coalesce(a.no_shows, 0) as no_shows,
+           (now()::date - s.started_at::date) as tenure,
+           ci.last_week, coalesce(ci.n, 0) as ci_count
+      from subs s
+      join public.profiles p on p.id = s.user_id and p.status = 'active' and p.role = 'member'
+      join public.membership_plans mp on mp.id = s.plan_id
+      left join att a on a.user_id = s.user_id
+      left join ci on ci.user_id = s.user_id
+  ),
+  signals as (
+    select b.*,
+      array_remove(array[
+        case when b.cancel_at_period_end then 'Cancelling at the end of this period' end,
+        case when b.status in ('past_due', 'unpaid') then 'Payment failing' end,
+        case when b.last_visit is null and b.tenure >= 14 then 'Hasn''t attended a class yet'
+             when b.gap >= 14 then 'No class in ' || b.gap || ' days' end,
+        case when b.prior >= 4 and b.recent <= b.prior * 0.5 then
+               'Attendance down ' || round((1 - b.recent::numeric / b.prior) * 100) || '% on last month' end,
+        case when b.upcoming = 0 then 'Nothing booked' end,
+        case when b.tenure between 14 and 60 and b.recent < 4 then 'New member, slow start' end,
+        case when b.no_shows >= 2 then b.no_shows || ' no-shows this month' end,
+        case when b.ci_count > 0 and b.last_week < public.london_week_start() - 14 then 'Stopped weekly check-ins' end
+      ], null) as why,
+      least(100,
+          (case when b.cancel_at_period_end then 45 else 0 end)
+        + (case when b.status in ('past_due', 'unpaid') then 35 else 0 end)
+        + (case when b.last_visit is null and b.tenure >= 14 then 35
+                when b.gap >= 21 then 35
+                when b.gap >= 14 then 25
+                when b.gap >= 10 then 10 else 0 end)
+        + (case when b.prior >= 4 and b.recent <= b.prior * 0.5 then 25 else 0 end)
+        + (case when b.upcoming = 0 then 10 else 0 end)
+        + (case when b.tenure between 14 and 60 and b.recent < 4 then 15 else 0 end)
+        + (case when b.no_shows >= 2 then 10 else 0 end)
+        + (case when b.ci_count > 0 and b.last_week < public.london_week_start() - 14 then 10 else 0 end)
+      )::int as pts
+      from base b
+  )
+  select s.id, s.full_name, s.email, s.phone, s.plan_name, s.price_pence, s.status, s.cancel_at_period_end,
+         s.pts,
+         case when s.pts >= 60 then 'high' when s.pts >= 30 then 'medium' else 'low' end,
+         s.why, s.last_visit, s.gap, s.recent, s.prior, s.upcoming, s.tenure
+    from signals s
+   order by s.pts desc, s.gap desc nulls first;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Business insights
+-- ---------------------------------------------------------------------------
+create or replace function public.admin_insights()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_today date := (now() at time zone 'Europe/London')::date;
+  v_month0 date := date_trunc('month', v_today)::date;
+  v_result jsonb;
+begin
+  perform public.assert_admin();
+
+  with months as (
+    select (v_month0 - make_interval(months => g))::date as m from generate_series(5, 0, -1) g
+  ),
+  revenue as (
+    select m.m,
+           coalesce(sum(p.amount_pence) filter (where p.status = 'paid'), 0)::int as revenue,
+           count(distinct p.user_id) filter (where p.status = 'paid')::int as payers
+      from months m
+      left join public.payments p
+        on (coalesce(p.paid_at, p.created_at) at time zone 'Europe/London')::date >= m.m
+       and (coalesce(p.paid_at, p.created_at) at time zone 'Europe/London')::date < (m.m + interval '1 month')::date
+     group by m.m
+  ),
+  joins as (
+    select m.m,
+           (select count(*) from public.subscriptions s
+             where (s.started_at at time zone 'Europe/London')::date >= m.m
+               and (s.started_at at time zone 'Europe/London')::date < (m.m + interval '1 month')::date)::int as joined,
+           (select count(*) from public.subscriptions s
+             where s.status = 'canceled' and s.canceled_at is not null
+               and (s.canceled_at at time zone 'Europe/London')::date >= m.m
+               and (s.canceled_at at time zone 'Europe/London')::date < (m.m + interval '1 month')::date)::int as left_
+      from months m
+  ),
+  live as (
+    select s.* from public.subscriptions s where s.status in ('active', 'trialing', 'past_due', 'unpaid')
+  ),
+  churn as (
+    select
+      (select count(*) from public.subscriptions s
+        where s.started_at < now() - interval '90 days'
+          and (s.canceled_at is null or s.canceled_at >= now() - interval '90 days'))::numeric as base,
+      (select count(*) from public.subscriptions s
+        where s.status = 'canceled' and s.canceled_at >= now() - interval '90 days')::numeric as lost
+  ),
+  slots as (
+    select extract(isodow from (cs.starts_at at time zone 'Europe/London'))::int as weekday,
+           to_char(cs.starts_at at time zone 'Europe/London', 'HH24:MI') as start_time,
+           round(avg(least(1.0, (select count(*) from public.bookings b
+                                  where b.session_id = cs.id and b.status in ('attended', 'confirmed', 'no_show'))::numeric
+                            / nullif(cs.capacity, 0))) * 100)::int as fill_pct,
+           count(*)::int as sessions
+      from public.class_sessions cs
+     where cs.starts_at < now() and cs.starts_at >= now() - interval '56 days' and cs.status = 'scheduled'
+     group by 1, 2
+  ),
+  attendance as (
+    select count(*) filter (where b.status = 'attended')::numeric as attended,
+           count(*) filter (where b.status = 'no_show')::numeric as no_show
+      from public.bookings b join public.class_sessions cs on cs.id = b.session_id
+     where cs.starts_at < now() and cs.starts_at >= now() - interval '56 days'
+  )
+  select jsonb_build_object(
+    'revenue_by_month', (select jsonb_agg(jsonb_build_object('month', r.m, 'revenue_pence', r.revenue, 'payers', r.payers) order by r.m) from revenue r),
+    'members_by_month', (select jsonb_agg(jsonb_build_object('month', j.m, 'joined', j.joined, 'left', j.left_) order by j.m) from joins j),
+    -- Same definitions as the overview: paying members, excluding scheduled cancellations from MRR.
+    'active_members', (select count(distinct user_id) from live where status in ('active', 'trialing')),
+    'mrr_pence', (select coalesce(sum(price_pence), 0) from live where status in ('active', 'trialing') and not cancel_at_period_end),
+    'avg_revenue_per_member_pence', (select coalesce(round(avg(price_pence)), 0) from live where status in ('active', 'trialing') and not cancel_at_period_end),
+    'avg_tenure_days', (select coalesce(round(avg(now()::date - started_at::date)), 0) from live),
+    'churn_rate_90d', (select case when base > 0 then round(lost / base * 100, 1) else 0 end from churn),
+    'lost_90d', (select lost from churn),
+    'attendance_rate_8w', (select case when attended + no_show > 0 then round(attended / (attended + no_show) * 100) else null end from attendance),
+    'slot_fill', (select coalesce(jsonb_agg(jsonb_build_object('weekday', weekday, 'start_time', start_time, 'fill_pct', fill_pct, 'sessions', sessions) order by weekday, start_time), '[]'::jsonb) from slots),
+    'check_ins_this_week', (select count(*) from public.check_ins where week_start = public.london_week_start()),
+    'check_ins_awaiting_reply', (select count(*) from public.check_ins where coach_reply is null)
+  ) into v_result;
+
+  return v_result;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- Security
+-- ---------------------------------------------------------------------------
+alter table public.member_goals enable row level security;
+alter table public.check_ins enable row level security;
+alter table public.goal_progress enable row level security;
+
+create policy "goals: read own or admin" on public.member_goals
+  for select to authenticated using (user_id = auth.uid() or public.is_admin());
+create policy "check_ins: read own or admin" on public.check_ins
+  for select to authenticated using (user_id = auth.uid() or public.is_admin());
+create policy "goal_progress: read own or admin" on public.goal_progress
+  for select to authenticated using (user_id = auth.uid() or public.is_admin());
+
+-- All writes go through the functions above.
+revoke all on public.member_goals, public.check_ins, public.goal_progress from anon;
+revoke insert, update, delete on public.member_goals, public.check_ins, public.goal_progress from authenticated;
+grant select on public.member_goals, public.check_ins, public.goal_progress to authenticated;
+grant all on public.member_goals, public.check_ins, public.goal_progress to service_role;
+
+revoke execute on function public.london_week_start(timestamptz) from public, anon;
+revoke execute on function public.save_goal(uuid, text, text, text, numeric, numeric, boolean, date) from public, anon;
+revoke execute on function public.set_goal_status(uuid, public.goal_status) from public, anon;
+revoke execute on function public.submit_check_in(integer, integer, integer, numeric, text, text, jsonb) from public, anon;
+revoke execute on function public.admin_reply_check_in(uuid, text) from public, anon;
+revoke execute on function public.admin_churn_risk() from public, anon;
+revoke execute on function public.admin_insights() from public, anon;
+
+grant execute on function public.london_week_start(timestamptz) to authenticated, service_role;
+grant execute on function public.save_goal(uuid, text, text, text, numeric, numeric, boolean, date) to authenticated;
+grant execute on function public.set_goal_status(uuid, public.goal_status) to authenticated;
+grant execute on function public.submit_check_in(integer, integer, integer, numeric, text, text, jsonb) to authenticated;
+grant execute on function public.admin_reply_check_in(uuid, text) to authenticated, service_role;
+grant execute on function public.admin_churn_risk() to authenticated, service_role;
+grant execute on function public.admin_insights() to authenticated, service_role;
+
 -- ===== demo data =====
 -- =============================================================================
 -- KORE Fitness — demo data (for a demo/staging project only, never production)
 --
--- Creates two logins plus 20 sample members, six weeks of class history and
--- upcoming bookings so every screen has something to show:
+-- Creates two logins plus 48 sample members with a year of memberships and
+-- payments, nine weeks of class attendance, upcoming bookings, goals and
+-- weekly check-ins, so every screen in every package has something to show:
 --   Owner:  owner@kore.test  / KoreOwner123!
 --   Member: member@kore.test / KoreMember123!
+--
+-- The members behave like real ones: each trains a few times a week, some
+-- classes are busier than others, a few have drifted away (so churn alerts
+-- have something to find) and five have already left.
 -- Safe to run more than once: it does nothing if the demo owner already exists.
 -- =============================================================================
 do $seed$
 declare
-  v_first text[] := array['Aisha','Callum','Eilidh','Fraser','Isla','Jamie','Kirsty','Lewis','Morven','Niall','Rory','Skye','Euan','Hannah','Ross','Megan','Ewan','Lucy','Andrew','Freya'];
-  v_last  text[] := array['MacLeod','Campbell','Stewart','Robertson','Murray','Reid','Fraser','Ross','Morrison','Kerr','Grant','Hamilton','Scott','Paterson','Watson','Young','Mitchell','Gray','Hughes','Wallace'];
-  v_slugs text[] := array['kore-unlimited','kore-unlimited','kore-four','kore-three','kore-four','kore-three'];
-  v_owner uuid; v_member uuid; v_id uuid; v_sub uuid; v_plan record; v_ids uuid[] := '{}';
-  v_day date; v_iso int; v_t time; v_times time[]; v_cap int; v_sess uuid; v_starts timestamptz; v_n int; v_sched uuid;
-  i int; m int; d int; k int; r record;
+  v_owner uuid; v_jamie uuid; r record; v_sess uuid; v_starts timestamptz; v_day date; v_iso int; v_t time;
+  d int; w int; g1 uuid; g2 uuid; g3 uuid; g4 uuid; g5 uuid; v_ci uuid;
   v_today date := (now() at time zone 'Europe/London')::date;
+  v_week date := public.london_week_start();
 begin
   if exists (select 1 from auth.users where email = 'owner@kore.test') then
     raise notice 'Demo data already present — nothing to do.';
     return;
   end if;
+  perform setseed(0.31);
 
-  create temporary table _demo_users (email text, pw text, name text, id uuid) on commit drop;
-  insert into _demo_users values ('owner@kore.test', 'KoreOwner123!', 'KORE Owner', gen_random_uuid()),
-                                 ('member@kore.test', 'KoreMember123!', 'Jamie Robertson', gen_random_uuid());
-  for i in 1..20 loop
-    insert into _demo_users values (lower(v_first[i] || '.' || v_last[i]) || '@kore.test', 'KoreMember123!', v_first[i] || ' ' || v_last[i], gen_random_uuid());
-  end loop;
+  -- pattern: s steady · L lapsed (no class for `param` days) · d declining ·
+  --          c cancelling · p payment failing · n new, slow start ·
+  --          q stopped check-ins · x left `param` days ago
+  create temporary table _m (
+    i int, first text, last text, slug text, tenure int, freq numeric, pattern text, param int,
+    id uuid default gen_random_uuid(), plan_id uuid, price int, all_days boolean, days smallint[],
+    weight numeric, started timestamptz, ended timestamptz, months int, sub_id uuid
+  ) on commit drop;
+  insert into _m (i, first, last, slug, tenure, freq, pattern, param) values
+    ( 0, 'Jamie',    'Robertson', 'kore-four',      122, 3,   's', 0),
+    ( 1, 'Aisha',    'MacLeod',   'kore-unlimited', 380, 4,   's', 0),
+    ( 2, 'Callum',   'Campbell',  'kore-unlimited', 341, 5,   's', 0),
+    ( 3, 'Eilidh',   'Stewart',   'kore-four',      302, 3,   'L', 26),
+    ( 4, 'Fraser',   'Gillespie', 'kore-three',     271, 2,   's', 0),
+    ( 5, 'Isla',     'Murray',    'kore-four',      249, 3,   'c', 0),
+    ( 6, 'Kirsty',   'Fraser',    'kore-unlimited', 233, 4,   's', 0),
+    ( 7, 'Lewis',    'Rennie',    'kore-unlimited', 212, 4,   'p', 0),
+    ( 8, 'Morven',   'Morrison',  'kore-three',     198, 2.5, 's', 0),
+    ( 9, 'Niall',    'Kerr',      'kore-four',      187, 3,   's', 0),
+    (10, 'Rory',     'Grant',     'kore-unlimited', 181, 3,   'L', 13),
+    (11, 'Skye',     'Hamilton',  'kore-four',      172, 3,   's', 0),
+    (12, 'Euan',     'Scott',     'kore-unlimited', 158, 5,   's', 0),
+    (13, 'Hannah',   'Paterson',  'kore-three',     151, 3,   'd', 0),
+    (14, 'Ross',     'Watson',    'kore-unlimited', 262, 3,   'x', 40),
+    (15, 'Megan',    'Young',     'kore-four',      143, 3,   's', 0),
+    (16, 'Ewan',     'Mitchell',  'kore-unlimited', 133, 4,   'L', 31),
+    (17, 'Lucy',     'Gray',      'kore-three',     121, 2,   's', 0),
+    (18, 'Andrew',   'Hughes',    'kore-four',      114, 3,   's', 0),
+    (19, 'Freya',    'Wallace',   'kore-unlimited', 104, 4,   's', 0),
+    (20, 'Ailsa',    'Anderson',  'kore-four',       96, 3.5, 'd', 0),
+    (21, 'Gregor',   'Burns',     'kore-unlimited',  89, 4,   's', 0),
+    (22, 'Catriona', 'Docherty',  'kore-three',      84, 2,   's', 0),
+    (23, 'Duncan',   'Ferguson',  'kore-four',       77, 3,   'q', 0),
+    (24, 'Mhairi',   'Henderson', 'kore-unlimited',  69, 4,   's', 0),
+    (25, 'Struan',   'Johnston',  'kore-four',       61, 3,   's', 0),
+    (26, 'Iona',     'Kennedy',   'kore-unlimited',  52, 4.5, 's', 0),
+    (27, 'Kieran',   'Lindsay',   'kore-three',      41, 2,   's', 0),
+    (28, 'Shona',    'McKenzie',  'kore-four',       33, 3,   's', 0),
+    (29, 'Hamish',   'Munro',     'kore-unlimited',  27, 3,   'n', 0),
+    (30, 'Rachel',   'Nicol',     'kore-four',       19, 3,   's', 0),
+    (31, 'Connor',   'Ogilvie',   'kore-unlimited',  12, 3,   's', 0),
+    (32, 'Amy',      'Simpson',   'kore-three',       8, 2,   's', 0),
+    (33, 'Blair',    'Thomson',   'kore-unlimited', 300, 3,   'x', 158),
+    (34, 'Zara',     'Urquhart',  'kore-four',      205, 2,   'x', 96),
+    (35, 'Fiona',    'Buchanan',  'kore-three',     163, 2,   'x', 71),
+    (36, 'Daniel',   'Reid',      'kore-four',      221, 2,   'x', 12),
+    (37, 'Abbie',    'Baird',     'kore-unlimited', 365, 4,   's', 0),
+    (38, 'Brodie',   'Cowan',     'kore-unlimited', 318, 3.5, 's', 0),
+    (39, 'Cara',     'Dunn',      'kore-unlimited', 276, 4,   's', 0),
+    (40, 'Dougie',   'Forbes',    'kore-unlimited', 229, 3,   's', 0),
+    (41, 'Erin',     'Gordon',    'kore-four',      190, 2.5, 's', 0),
+    (42, 'Finlay',   'Innes',     'kore-unlimited', 164, 4,   's', 0),
+    (43, 'Gemma',    'Laing',     'kore-unlimited', 137, 3.5, 's', 0),
+    (44, 'Harris',   'McBride',   'kore-three',     108, 2,   's', 0),
+    (45, 'Katie',    'Pollock',   'kore-unlimited',  82, 4,   's', 0),
+    (46, 'Liam',     'Russell',   'kore-unlimited',  58, 3.5, 's', 0),
+    (47, 'Orla',     'Sinclair',  'kore-four',       37, 3,   's', 0),
+    (48, 'Sean',     'Tait',      'kore-unlimited',  15, 3,   's', 0);
 
+  -- How popular each regular class is (relative), used to vary class fill.
+  create temporary table _slot (iso int, t time, w numeric) on commit drop;
+  insert into _slot values
+    (1, '05:45', 0.7), (1, '06:45', 1.2),
+    (2, '05:45', 1.0), (2, '06:45', 1.6), (2, '18:00', 3.2),
+    (3, '05:45', 0.7), (3, '06:45', 1.1),
+    (4, '05:45', 0.9), (4, '06:45', 1.4), (4, '18:00', 2.6),
+    (5, '05:45', 0.4), (5, '06:45', 0.8),
+    (6, '08:30', 2.8);
+
+  update _m m set plan_id = p.id, price = p.price_pence, all_days = p.access_all_classes, days = p.allowed_weekdays,
+                  started = date_trunc('minute', now() - make_interval(days => m.tenure, hours => 3 + m.i % 7)),
+                  ended = case when m.pattern = 'x' then date_trunc('minute', now() - make_interval(days => m.param, hours => 5)) end
+    from public.membership_plans p where p.slug = m.slug;
+  update _m m set weight = (select sum(s.w) from _slot s where m.all_days or s.iso = any (m.days)),
+                  months = (select (extract(year from a) * 12 + extract(month from a))::int
+                              from age(coalesce(m.ended, now()), m.started) a);
+
+  -- Logins (members sign in with the same demo password).
   insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
                           raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
                           confirmation_token, recovery_token, email_change_token_new, email_change)
   select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', u.email,
-         extensions.crypt(u.pw, extensions.gen_salt('bf')), now(),
+         extensions.crypt(u.pw, extensions.gen_salt('bf')), u.at,
          '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', u.name),
-         now() - interval '150 days', now(), '', '', '', ''
-    from _demo_users u;
+         u.at, now(), '', '', '', ''
+    from (select gen_random_uuid() as id, 'owner@kore.test' as email, 'KoreOwner123!' as pw, 'KORE Owner' as name,
+                 now() - interval '400 days' as at
+          union all
+          select m.id, case when m.i = 0 then 'member@kore.test' else lower(m.first || '.' || m.last) || '@kore.test' end,
+                 'KoreMember123!', m.first || ' ' || m.last, m.started - interval '1 day'
+            from _m m) u;
 
   insert into auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
   select gen_random_uuid(), u.id::text, u.id,
          jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
-         'email', now(), now(), now()
-    from _demo_users u;
+         'email', now(), u.created_at, now()
+    from auth.users u where u.email like '%@kore.test'
+     and not exists (select 1 from auth.identities x where x.user_id = u.id);
 
-  select id into v_owner from _demo_users where email = 'owner@kore.test';
-  select id into v_member from _demo_users where email = 'member@kore.test';
+  select id into v_owner from auth.users where email = 'owner@kore.test';
+  select id into v_jamie from _m where i = 0;
   update public.profiles set role = 'admin' where id = v_owner;
-  update public.profiles set phone = '07700 900123' where id = v_member;
+  update public.profiles p set created_at = m.started - interval '1 day',
+                               phone = case when m.i = 0 then '07700 900123'
+                                            when m.i % 3 <> 1 then '07700 900' || lpad((200 + m.i)::text, 3, '0') end
+    from _m m where p.id = m.id;
 
-  insert into public.subscriptions (user_id, plan_id, status, provider, price_pence, started_at, current_period_end)
-  select v_member, id, 'active', 'manual', price_pence, now() - interval '120 days', now() + interval '18 days'
-    from public.membership_plans where slug = 'kore-four';
+  -- Memberships: five members have left, one is cancelling, one has a failed payment.
+  update _m m set sub_id = gen_random_uuid();
+  insert into public.subscriptions (id, user_id, plan_id, status, provider, price_pence, started_at, created_at,
+                                    current_period_start, current_period_end, cancel_at_period_end, canceled_at, ended_at)
+  select m.sub_id, m.id, m.plan_id,
+         (case m.pattern when 'x' then 'canceled' when 'p' then 'past_due' else 'active' end)::public.subscription_status,
+         'manual', m.price, m.started, m.started,
+         m.started + make_interval(months => m.months), m.started + make_interval(months => m.months + 1),
+         m.pattern = 'c', m.ended, m.ended
+    from _m m;
 
-  -- 20 sample members with memberships and payment history.
-  for i in 1..20 loop
-    select id into v_id from _demo_users where email = lower(v_first[i] || '.' || v_last[i]) || '@kore.test';
-    v_ids := v_ids || v_id;
-    select * into v_plan from public.membership_plans where slug = v_slugs[((i - 1) % 6) + 1];
-    insert into public.subscriptions (user_id, plan_id, status, provider, price_pence, started_at, cancel_at_period_end, canceled_at)
-    values (v_id, v_plan.id,
-            (case when i = 8 then 'past_due' when i = 14 then 'canceled' else 'active' end)::public.subscription_status,
-            'manual', v_plan.price_pence, now() - make_interval(days => 20 + i * 9), i = 5,
-            case when i = 14 then now() - interval '5 days' end)
-    returning id into v_sub;
-    for m in 0..2 loop
-      insert into public.payments (user_id, subscription_id, amount_pence, status, description, billing_reason, paid_at, created_at)
-      values (v_id, v_sub, v_plan.price_pence,
-              (case when i = 8 and m = 0 then 'failed' else 'paid' end)::public.payment_status,
-              'Monthly membership', case when m = 2 then 'subscription_create' else 'subscription_cycle' end,
-              case when i = 8 and m = 0 then null else now() - make_interval(days => 2 + m * 30 + i) end,
-              now() - make_interval(days => 2 + m * 30 + i));
-    end loop;
-  end loop;
+  -- One payment per month since each member joined.
+  insert into public.payments (user_id, subscription_id, amount_pence, status, description, billing_reason, paid_at, created_at)
+  select m.id, m.sub_id, m.price,
+         (case when m.pattern = 'p' and g = m.months then 'failed' else 'paid' end)::public.payment_status,
+         'Monthly membership', case when g = 0 then 'subscription_create' else 'subscription_cycle' end,
+         case when m.pattern = 'p' and g = m.months then null else m.started + make_interval(months => g) end,
+         m.started + make_interval(months => g)
+    from _m m, generate_series(0, m.months) g
+   where m.started + make_interval(months => g) <= coalesce(m.ended, now());
 
-  -- Six weeks of past classes with attendance (for history and charts).
-  for d in 1..42 loop
+  -- Nine weeks of past classes with attendance.
+  for d in 1..63 loop
     v_day := v_today - d;
     v_iso := extract(isodow from v_day)::int;
     continue when v_iso = 7;
-    v_times := case when v_iso = 6 then array['08:30'::time]
-                    when v_iso in (2, 4) then array['05:45'::time, '06:45', '18:00']
-                    else array['05:45'::time, '06:45'] end;
-    foreach v_t in array v_times loop
-      v_cap := case when v_iso = 6 then 30 else 16 end;
-      v_starts := (v_day + v_t) at time zone 'Europe/London';
-      select id into v_sched from public.class_schedules
-       where weekday = v_iso and start_time = v_t order by created_at limit 1;
+    for r in select s.t, s.w, cs.id as sched, cs.capacity, cs.duration_minutes
+               from _slot s
+               left join lateral (select x.id, x.capacity, x.duration_minutes
+                                    from public.class_schedules x
+                                   where x.weekday = s.iso and x.start_time = s.t order by x.created_at limit 1) cs on true
+              where s.iso = v_iso loop
+      v_starts := (v_day + r.t) at time zone 'Europe/London';
       insert into public.class_sessions (class_id, schedule_id, session_date, starts_at, ends_at, capacity)
-      values ('00000000-0000-4000-8000-000000000001', v_sched, v_day, v_starts,
-              v_starts + make_interval(mins => case when v_iso = 6 then 60 else 45 end), v_cap)
+      values ('00000000-0000-4000-8000-000000000001', r.sched, v_day, v_starts,
+              v_starts + make_interval(mins => coalesce(r.duration_minutes, 45)), coalesce(r.capacity, 16))
       on conflict do nothing
       returning id into v_sess;
       continue when v_sess is null;
-      v_n := least(20, floor(v_cap * (0.45 + ((d * 7 + v_iso) % 5) / 10.0))::int);
-      k := 0;
-      for r in select u from unnest(v_ids) u order by random() limit v_n loop
-        k := k + 1;
-        insert into public.bookings (session_id, user_id, status, booked_at)
-        values (v_sess, r.u, (case when k % 9 = 0 then 'no_show' else 'attended' end)::public.booking_status, v_starts - interval '2 days');
-      end loop;
-      if d < 21 and random() > 0.4 then
-        insert into public.bookings (session_id, user_id, status, booked_at)
-        values (v_sess, v_member, 'attended', v_starts - interval '2 days') on conflict do nothing;
-      end if;
+      insert into public.bookings (session_id, user_id, status, booked_at, source)
+      select v_sess, a.id, (case when random() < 0.04 then 'no_show' else 'attended' end)::public.booking_status,
+             v_starts - make_interval(hours => 6 + (random() * 60)::int), 'member'
+        from (select m.id
+                from _m m
+               where m.started <= v_starts and (m.ended is null or m.ended > v_starts)
+                 and (m.all_days or v_iso = any (m.days))
+                 and not (m.pattern = 'L' and d <= m.param)
+                 and not (m.pattern = 'n' and d <= 12)
+                 and random() < (case when m.pattern = 'd' and d <= 28 then m.freq * 0.4
+                                      when m.pattern = 'c' and d <= 28 then 0.7
+                                      when m.pattern = 'n' then 1.2
+                                      else m.freq end) * r.w / m.weight
+               order by random()
+               limit coalesce(r.capacity, 16)) a;
     end loop;
   end loop;
 
-  -- Upcoming bookings, respecting each member's plan and status.
+  -- Upcoming bookings for the next eight days, respecting each member's plan.
   perform public.generate_sessions(28);
-  i := 0;
-  for r in select id, capacity from public.class_sessions
-            where starts_at > now() and status = 'scheduled' order by starts_at limit 14 loop
-    i := i + 1;
-    v_n := case when i = 2 then r.capacity else floor(r.capacity * (0.3 + (i % 4) * 0.15))::int end;
-    insert into public.bookings (session_id, user_id, source)
-    select r.id, u, 'admin'
-      from unnest(v_ids) u
-     where public.booking_ineligibility_reason(u, r.id) is null
-     limit v_n;
+  for r in select cs.id, cs.capacity, cs.starts_at, extract(isodow from (cs.starts_at at time zone 'Europe/London'))::int as iso
+             from public.class_sessions cs
+            where cs.starts_at > now() and cs.starts_at < now() + interval '8 days' and cs.status = 'scheduled'
+            order by cs.starts_at loop
+    insert into public.bookings (session_id, user_id, source, booked_at)
+    select r.id, a.id, 'member', least(now(), r.starts_at - interval '3 days')
+      from (select m.id
+              from _m m join _slot s on s.iso = r.iso and s.t = (r.starts_at at time zone 'Europe/London')::time
+             where m.pattern not in ('x', 'L', 'n', 'c')
+               and public.booking_ineligibility_reason(m.id, r.id) is null
+               and (m.i = 0 and r.iso in (1, 3) or random() < (case when m.pattern = 'd' then 0.6 else m.freq end) * s.w / m.weight * 0.85)
+             order by (m.i = 0) desc, random()
+             limit r.capacity) a;
   end loop;
+
+  -- Jamie's goals and six weeks of check-ins (this week left open for the demo).
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  values (v_jamie, 'Deadlift 100 kg', 'strength', 'kg', 70, 85, 100, false, v_today + 70, v_week - 45) returning id into g1;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  values (v_jamie, 'Get down to 80 kg', 'body', 'kg', 84, 81.8, 80, true, v_today + 40, v_week - 45) returning id into g2;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  values (v_jamie, '5k in under 25 minutes', 'fitness', 'min', 28.5, 26.4, 25, true, v_today + 90, v_week - 45) returning id into g3;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, created_at)
+  values (v_jamie, 'Train 3 times a week for 8 weeks', 'habit', 'weeks', 0, 6, 8, false, v_week - 45) returning id into g4;
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, status, achieved_at, created_at)
+  values (v_jamie, 'Hold a 2-minute plank', 'strength', 'sec', 60, 120, 120, 'achieved', ((v_week - 15) + time '19:40') at time zone 'Europe/London', v_week - 45) returning id into g5;
+
+  for r in select * from (values
+      (6, 3, 3, 3, 83.6, 72.5, 28.1, 'Got back into a routine — three classes this week.', 'Lower back felt tight after deadlifts.',
+          'Great start Jamie. Drop the deadlift back to 70 for a week and focus on bracing — I''ll show you on Monday.', 60),
+      (5, 4, 3, 4, 83.1, 75.0, 27.8, 'Back felt fine. Hit 75 kg for 5.', 'Sleep has been poor with work.',
+          'Nice work. On short-sleep nights swap the 05:45 for 06:45 — it still counts.', 90),
+      (4, 4, 4, 4, 82.9, 77.5, 27.5, 'Ran 5k in 27:30 on Saturday.', null,
+          'That''s a minute off already. Keep the Saturday run going after class.', 75),
+      (3, 3, 3, 3, 82.4, 80.0, 27.0, 'Plank for 2 minutes — done!', 'Ate badly over the weekend.',
+          'Huge — that''s a goal ticked. One weekend doesn''t undo a good week; back to normal on Monday.', 50),
+      (2, 4, 4, 5, 82.0, 82.5, 26.8, 'Deadlift 82.5 felt smooth.', 'Knees a bit sore after Saturday.',
+          'Good. Five minutes on the bike before Saturday''s class, and tell me if it sticks around.', 110),
+      (1, 5, 4, 5, 81.8, 85.0, 26.4, 'Best week yet — three classes and under 82 kg.', 'Want to push the deadlift but not sure how fast.',
+          null, 0)
+    ) as x(wk, energy, sleep, mood, weight, dl, run, wins, struggles, reply, reply_after) loop
+    insert into public.check_ins (user_id, week_start, energy, sleep, mood, body_weight_kg, wins, struggles,
+                                  coach_reply, coach_replied_at, coach_id, created_at)
+    values (v_jamie, v_week - 7 * r.wk, r.energy, r.sleep, r.mood, r.weight, r.wins, r.struggles,
+            r.reply, case when r.reply is not null then ((v_week - 7 * r.wk + 6) + time '20:00' + make_interval(mins => r.reply_after)) at time zone 'Europe/London' end,
+            case when r.reply is not null then v_owner end,
+            ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London')
+    returning id into v_ci;
+    insert into public.goal_progress (goal_id, user_id, check_in_id, value, recorded_at)
+    values (g1, v_jamie, v_ci, r.dl, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London'),
+           (g2, v_jamie, v_ci, r.weight, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London'),
+           (g3, v_jamie, v_ci, r.run, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London'),
+           (g4, v_jamie, v_ci, 7 - r.wk, ((v_week - 7 * r.wk + 6) + time '19:30') at time zone 'Europe/London');
+  end loop;
+
+  -- A few other members set goals and check in too; some are waiting for a reply.
+  insert into public.member_goals (user_id, title, category, unit, start_value, current_value, target_value, lower_is_better, target_date, created_at)
+  select m.id, x.title, x.cat, x.unit, x.s, x.c, x.t, x.lower, v_today + x.days, now() - interval '40 days'
+    from (values (1, 'Back squat 1.5× bodyweight', 'strength', 'kg', 80, 92.5, 100, false, 60),
+                 (1, 'Ten strict pull-ups', 'strength', 'reps', 4, 7, 10, false, 45),
+                 (12, 'Half marathon under 1:50', 'fitness', 'min', 125, 116, 110, true, 120),
+                 (19, 'Lose 5 kg before summer', 'body', 'kg', 72, 69.5, 67, true, 150),
+                 (23, 'Train four times a week', 'habit', 'sessions', 2, 3, 4, false, 30),
+                 (26, 'Row 2k under 8 minutes', 'fitness', 'min', 8.9, 8.4, 8, true, 50)) as x(i, title, cat, unit, s, c, t, lower, days)
+    join _m m on m.i = x.i;
+
+  insert into public.check_ins (user_id, week_start, energy, sleep, mood, wins, struggles, coach_reply, coach_replied_at, coach_id, created_at)
+  select m.id, v_week - 7 * x.wk, x.e, x.sl, x.mo, x.wins, x.struggles, x.reply,
+         case when x.reply is not null then ((v_week - 7 * x.wk + 7) + time '08:15') at time zone 'Europe/London' end,
+         case when x.reply is not null then v_owner end,
+         least(now() - interval '2 hours', ((v_week - 7 * x.wk + 6) + time '18:45') at time zone 'Europe/London')
+    from (values
+      (1, 0, 4, 4, 4, 'Squatted 92.5 for a triple.', null, null),
+      (12, 0, 3, 2, 3, 'Long run of 16 km on Sunday.', 'Shins sore — wondering if I should rest.', null),
+      (19, 0, 4, 3, 4, 'Down another half kilo.', 'Struggling with evening snacking.', null),
+      (1, 1, 4, 3, 4, 'Seven pull-ups in a row!', 'Busy week, only made three classes.', 'Seven is brilliant. Three classes in a busy week is still a win.'),
+      (6, 1, 3, 3, 3, 'Made every class I booked.', 'Shoulder niggle on overhead press.', 'Let''s swap to landmine press for two weeks — mention it to the coach on the floor.'),
+      (9, 1, 4, 4, 4, 'Felt strong on the Saturday session.', null, null),
+      (12, 1, 4, 4, 5, 'Half-marathon pace run felt easy.', null, 'Great sign. Keep one easy week before race day.'),
+      (24, 1, 2, 2, 3, null, 'Work has been brutal, energy is low.', null),
+      (19, 2, 3, 3, 3, 'Tried the Tuesday evening class.', 'Hard to get there on time from work.', 'Glad you tried it — Thursday 18:00 is usually quieter if that helps.'),
+      (23, 4, 4, 3, 4, 'Four classes this week.', null, 'Superb — that''s your goal hit for the week.'),
+      (23, 5, 3, 3, 3, 'Back into it after a holiday.', 'Legs very sore.', 'Expected after a break — it settles within a week.'),
+      (23, 6, 4, 4, 4, 'Joined and loving it.', null, 'Welcome to KORE, Duncan!')
+    ) as x(i, wk, e, sl, mo, wins, struggles, reply)
+    join _m m on m.i = x.i;
 
   -- Don't email anyone about demo data.
   update public.notifications set status = 'skipped' where status = 'pending';

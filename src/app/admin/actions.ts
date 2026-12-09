@@ -566,3 +566,18 @@ export async function sendPendingNotifications(): Promise<ActionState> {
   revalidatePath("/admin/settings");
   return ok(`Sent ${r.sent}, skipped ${r.skipped}, failed ${r.failed}.`);
 }
+
+// =============================================================================
+// Check-ins (Pro and Premium packages)
+// =============================================================================
+export async function replyToCheckIn(_: ActionState, form: FormData): Promise<ActionState> {
+  await requireAdmin();
+  const reply = str(form, "reply");
+  if (reply.length < 2) return fail("Write a reply first.", { reply: "Required" });
+  if (reply.length > 2000) return fail("Keep replies under 2,000 characters.", { reply: "Too long" });
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_reply_check_in", { p_check_in_id: str(form, "check_in_id"), p_reply: reply });
+  if (error) return fail(friendlyError(error));
+  done(["/admin/check-ins", "/progress"]);
+  return ok("Reply sent — they'll get it by email.");
+}

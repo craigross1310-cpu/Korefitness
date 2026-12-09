@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginForm } from "./login-form";
+import { getTier, TIER_INFO } from "@/lib/tier";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -15,5 +16,5 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         { label: "View as member", hint: "Book classes, membership", email: "member@kore.test", password: "KoreMember123!" },
       ]
     : undefined;
-  return <LoginForm next={next} linkExpired={error === "link_expired"} demo={demo} />;
+  return <LoginForm next={next} linkExpired={error === "link_expired"} demo={demo} packageName={TIER_INFO[getTier()].name} />;
 }
