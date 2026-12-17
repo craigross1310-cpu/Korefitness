@@ -7,3 +7,6 @@ supabase/.temp
 supabase/.branches
 tests
 *.tsbuildinfo
+
+# Separate site (Dylan – The OG Coach) deploys as its own Vercel project
+dylan-coaching
