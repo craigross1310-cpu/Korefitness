@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { photos } from "@/content/site";
-import { bodyTransformation, coachingOptions, experience, nutritionCoaching } from "@/content/pages";
+import { coachingOptions, experience } from "@/content/pages";
+import { howItWorksLink } from "@/content/services";
+import { ServiceCards } from "@/components/sections/service-cards";
 import { ButtonLink, TextLink } from "@/components/ui/button";
 import { Photo } from "@/components/ui/photo";
 import { Parallax } from "@/components/ui/parallax";
@@ -19,8 +21,7 @@ export const metadata: Metadata = {
 };
 
 const chapters = [
-  { id: bodyTransformation.id, label: "Body transformation" },
-  { id: nutritionCoaching.id, label: "Nutrition" },
+  { id: "programmes", label: "Programmes" },
   { id: experience.id, label: "The experience" },
   { id: "who-for", label: "Who it's for" },
 ];
@@ -30,14 +31,13 @@ export default function CoachingPage() {
     <>
       <Hero />
       <ChapterIndex />
-      <BodyTransformation />
-      <Nutrition />
+      <Programmes />
       <Experience />
       <section id="who-for" className="grain relative bg-ink py-24 text-cream md:py-36">
         <div className="container-x">
           <div className="mb-16 grid gap-8 lg:grid-cols-12">
             <SectionHeading
-              eyebrow="Chapter 04"
+              eyebrow="Chapter 03"
               title={
                 <>
                   Who is coaching <span className="font-accent text-olive-light">for?</span>
@@ -149,89 +149,39 @@ function ChapterIndex() {
   );
 }
 
-function BodyTransformation() {
-  const s = bodyTransformation;
+function Programmes() {
   return (
-    <section id={s.id} className="grain relative bg-ink py-24 text-cream md:py-36">
-      <div className="container-x grid gap-14 lg:grid-cols-12 lg:gap-12">
-        <div className="lg:col-span-5">
-          <div className="lg:sticky lg:top-40">
-            <Reveal variant="image" className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem]">
-              <Photo photo={s.photo} sizes="(min-width: 1024px) 40vw, 100vw" grade="mono" />
-            </Reveal>
-          </div>
-        </div>
-        <div className="lg:col-span-7 lg:pl-6">
-          <SectionHeading eyebrow={s.eyebrow} title={s.title} lead={s.lead} className="[&_.eyebrow]:text-olive-light" />
-          <ol className="mt-14 border-t border-cream/10">
-            {s.focus.map((f, i) => (
-              <Reveal as="li" key={f.title} delay={i * 70} className="border-b border-cream/10">
-                <div className="group grid gap-2 py-7 transition-[padding] duration-500 ease-out-expo hover:pl-3 sm:grid-cols-12 sm:items-baseline sm:gap-6">
-                  <span className="eyebrow text-cream/35 tabular-nums transition-colors group-hover:text-olive-light sm:col-span-1">
-                    0{i + 1}
-                  </span>
-                  <h3 className="font-display text-3xl sm:col-span-5">{f.title}</h3>
-                  <p className="leading-relaxed text-cream/60 sm:col-span-6">{f.body}</p>
-                </div>
-              </Reveal>
-            ))}
-          </ol>
-          <Reveal className="mt-12">
-            <ButtonLink href="/apply" track="apply_for_coaching" trackLocation="coaching_body_transformation">
-              Build your best physique
-            </ButtonLink>
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Nutrition() {
-  const s = nutritionCoaching;
-  return (
-    <section id={s.id} className="bg-bone py-24 md:py-36">
+    <section id="programmes" className="grain relative bg-ink py-24 text-cream md:py-32">
       <div className="container-x">
-        <div className="grid gap-12 lg:grid-cols-12 lg:gap-12">
-          <div className="lg:col-span-6">
-            <SectionHeading
-              eyebrow={s.eyebrow}
-              title={
-                <>
-                  Nutrition <span className="font-accent text-olive">coaching</span>
-                </>
-              }
-              lead={s.lead}
-              className="[&_.eyebrow]:text-olive"
-            />
-          </div>
-          <Reveal variant="image" delay={120} className="relative aspect-[16/10] overflow-hidden rounded-[1.75rem] lg:col-span-6">
-            <Photo photo={s.photo} sizes="(min-width: 1024px) 50vw, 100vw" grade="muted" />
+        <div className="mb-14 grid gap-8 lg:grid-cols-12">
+          <SectionHeading
+            eyebrow="Chapter 01"
+            title={
+              <>
+                Choose your <span className="font-accent text-olive-light">focus.</span>
+              </>
+            }
+            lead="Every plan combines training, nutrition and accountability. Start with the goal that matters most to you."
+            className="lg:col-span-7 [&_.eyebrow]:text-olive-light"
+          />
+          <Reveal delay={160} className="lg:col-span-4 lg:col-start-9 lg:self-end">
+            <Link
+              href={howItWorksLink.href}
+              data-track="how_it_works"
+              data-track-location="coaching_programmes"
+              className="group flex items-center justify-between gap-6 rounded-[1.25rem] border border-cream/15 p-6 transition-colors hover:border-cream/40"
+            >
+              <span>
+                <span className="eyebrow text-olive-light">New to coaching?</span>
+                <span className="font-display mt-2 block text-2xl">{howItWorksLink.title}</span>
+              </span>
+              <span className="grid size-11 shrink-0 place-items-center rounded-full border border-cream/25 transition-all duration-500 group-hover:rotate-45 group-hover:bg-olive-light group-hover:text-ink">
+                <ArrowUpRight className="size-4" aria-hidden />
+              </span>
+            </Link>
           </Reveal>
         </div>
-
-        <ul className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-          {s.pillars.map((p, i) => (
-            <Reveal as="li" key={p.title} delay={i * 90}>
-              <div className="group flex h-full flex-col justify-between rounded-[1.25rem] border border-ink/10 bg-cream p-7 transition-[border-color,transform] duration-500 ease-out-expo hover:-translate-y-1 hover:border-olive/50">
-                <span className="font-display text-5xl text-olive/25 transition-colors duration-500 group-hover:text-olive">0{i + 1}</span>
-                <div className="mt-12">
-                  <h3 className="font-display text-2xl">{p.title}</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-ink/65">{p.body}</p>
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </ul>
-
-        <Reveal className="mt-14 flex flex-col gap-6 rounded-[1.5rem] bg-ink p-8 text-cream sm:flex-row sm:items-center sm:justify-between md:p-10">
-          <p className="font-display text-[clamp(1.6rem,2.6vw,2.2rem)] leading-tight">
-            No extremes. <span className="text-olive-light">No guesswork.</span> Just food that works for you.
-          </p>
-          <ButtonLink href="/apply" variant="light" track="apply_for_coaching" trackLocation="coaching_nutrition">
-            Start with nutrition
-          </ButtonLink>
-        </Reveal>
+        <ServiceCards location="coaching_programmes" />
       </div>
     </section>
   );

@@ -5,38 +5,7 @@
 import { confirm, photos, type Confirm, type Photo } from "./site";
 
 // -----------------------------------------------------------------------------
-// Services (Home cards + Coaching page chapters)
-// -----------------------------------------------------------------------------
-
-export const services = [
-  {
-    slug: "body-transformation",
-    number: "01",
-    title: "Fat Loss & Body Transformation",
-    short: "Lose body fat, keep your strength and change how you look and feel — with a plan you can actually stick to.",
-    photo: photos.fatLoss,
-    href: "/coaching#body-transformation",
-  },
-  {
-    slug: "muscle-building",
-    number: "02",
-    title: "Muscle Building & Physique Development",
-    short: "Structured, progressive training that builds muscle where it matters and shapes a physique you're proud of.",
-    photo: photos.muscle,
-    href: "/coaching#body-transformation",
-  },
-  {
-    slug: "nutrition",
-    number: "03",
-    title: "Nutrition Coaching & Lifestyle",
-    short: "Understand food, fuel your training and build eating habits that fit your life — no extremes, no guesswork.",
-    photo: photos.nutrition,
-    href: "/coaching#nutrition",
-  },
-] as const;
-
-// -----------------------------------------------------------------------------
-// Home — The Coaching Difference
+// How it works — The Coaching Difference
 // -----------------------------------------------------------------------------
 
 export const coachingDifference = [
@@ -98,43 +67,13 @@ export const steps = [
 // Coaching page
 // -----------------------------------------------------------------------------
 
-export const bodyTransformation = {
-  id: "body-transformation",
-  eyebrow: "Chapter 01",
-  title: "Body Transformation Coaching",
-  lead: "Whether the goal is to strip fat, add muscle or both, the approach is the same: structured training, honest feedback and a plan that adapts as you progress.",
-  focus: [
-    { title: "Fat loss", body: "Lose body fat steadily while protecting the muscle and strength you've built." },
-    { title: "Building muscle", body: "Progressive training that adds size and shape where you want it." },
-    { title: "Body composition", body: "Change what the mirror shows, not just what the scales say." },
-    { title: "Structured training", body: "Clear sessions, clear progression — you'll always know what to do and why." },
-    { title: "Consistency & accountability", body: "Regular contact keeps you on track when motivation dips." },
-  ],
-  photo: photos.dumbbell,
-};
-
-export const nutritionCoaching = {
-  id: "nutrition",
-  eyebrow: "Chapter 02",
-  title: "Nutrition Coaching",
-  lead: "No crash diets and no banned foods. Nutrition coaching is about understanding what you eat, why it matters and how to make it work for your goals and your life.",
-  pillars: [
-    { title: "Personalised guidance", body: "Nutrition set around your goal, body, schedule and preferences." },
-    { title: "Understanding food", body: "Learn how food affects energy, performance and body composition." },
-    { title: "Sustainable eating", body: "Habits that survive weekends, holidays and busy weeks." },
-    { title: "Fuel your training", body: "Eat to perform, recover and get more out of every session." },
-    { title: "Long-term consistency", body: "Build a relationship with food you can keep for life." },
-  ],
-  photo: photos.mealFlatlay,
-};
-
 /**
  * "What working with Dylan could involve". Worded as possibilities on purpose:
  * confirm the exact inclusions of each coaching option with Dylan, then edit.
  */
 export const experience = {
   id: "experience",
-  eyebrow: "Chapter 03",
+  eyebrow: "Chapter 02",
   title: "The Coaching Experience",
   lead: "Every client is different, so every plan is too. Working together could involve:",
   note: "Exact inclusions depend on the coaching option and are confirmed with you during your consultation.",

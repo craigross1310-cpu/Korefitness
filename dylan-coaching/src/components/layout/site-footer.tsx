@@ -3,6 +3,7 @@ import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { InstagramIcon as Instagram } from "@/components/ui/instagram-icon";
 import { brand, nav, social } from "@/content/site";
+import { coachingSubPages } from "@/content/services";
 import { ButtonLink } from "@/components/ui/button";
 import { Wordmark } from "./wordmark";
 
@@ -12,7 +13,7 @@ export function SiteFooter() {
     <footer className="grain relative overflow-hidden bg-ink text-cream">
       <div className="container-x relative pt-20 pb-10 md:pt-28">
         <div className="grid gap-14 border-b border-cream/10 pb-16 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-6">
+          <div className="lg:col-span-5">
             <p className="eyebrow mb-6 text-olive-light">Take the first step</p>
             <p className="font-display text-display-sm max-w-xl text-balance">
               Ready to build the body <span className="font-accent text-olive-light">&amp;</span> change the standard?
@@ -27,17 +28,31 @@ export function SiteFooter() {
             </div>
           </div>
 
-          <nav aria-label="Footer" className="lg:col-span-3 lg:col-start-8">
-            <p className="eyebrow mb-6 text-cream/40">Explore</p>
-            <ul className="space-y-3">
-              {nav.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} className="link-underline text-lg text-cream/80 hover:text-cream">
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-10 lg:col-span-4 lg:col-start-7">
+            <div>
+              <p className="eyebrow mb-6 text-cream/40">Explore</p>
+              <ul className="space-y-3">
+                {nav.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="link-underline text-lg text-cream/80 hover:text-cream">
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <p className="eyebrow mb-6 text-cream/40">Coaching</p>
+              <ul className="space-y-3">
+                {coachingSubPages.map((item) => (
+                  <li key={item.href}>
+                    <Link href={item.href} className="link-underline text-lg text-cream/80 hover:text-cream">
+                      {item.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </nav>
 
           <div className="lg:col-span-2">

@@ -6,8 +6,12 @@ A five-page website for Dylan ([@dylantheogcoach](https://www.instagram.com/dyla
 
 | Page | Path | What it does |
 |---|---|---|
-| Home | `/` | Hero, introduction, services, the coaching difference, transformation preview, how it works, final CTA |
-| Coaching | `/coaching` | Body transformation and nutrition coaching, the coaching experience, the two coaching options, interactive "who is coaching for?" |
+| Home | `/` | Short hub: hero, one-line introduction, "Where do you want to start?" cards branching to the sub pages, closing CTA |
+| Coaching | `/coaching` | Parent page: programme cards, the coaching experience, the two coaching options, interactive "who is coaching for?" |
+| ↳ Fat loss | `/coaching/fat-loss` | Service sub page (one template for all three services) |
+| ↳ Muscle building | `/coaching/muscle-building` | Service sub page |
+| ↳ Nutrition | `/coaching/nutrition` | Service sub page |
+| ↳ How it works | `/coaching/how-it-works` | The four steps and the coaching difference |
 | About | `/about` | Dylan's story (with placeholders to confirm), "The standard I expect. The support you get.", Instagram preview |
 | Transformations | `/transformations` | Featured before/after slider, filterable gallery of reusable transformation cards, honest-expectations section |
 | Apply | `/apply` | The two Google Forms embedded on the page: **1-1 Personal Training** (`#apply-1-1`) and **Enquire about Coaching** (`#enquire`) |
@@ -27,7 +31,8 @@ Node 20.9 or newer.
 All copy, photos, links and form URLs live in `src/content/`:
 
 - `site.ts`: brand, Instagram and Linktree links, **Google Form URLs and iframe heights**, navigation, photo library.
-- `pages.ts`: services, the coaching difference, steps, coaching chapters, "who it's for", About story, standards, Instagram grid.
+- `services.ts`: the three coaching services. Each entry becomes its own page at `/coaching/<slug>` and a card on the Home and Coaching pages; add an entry to add a page.
+- `pages.ts`: the coaching difference, steps, coaching experience, "who it's for", About story, standards, Instagram grid.
 - `transformations.ts`: transformation profiles, with instructions and a copy-paste template.
 
 ### Placeholders, and what must be confirmed before launch

@@ -109,6 +109,7 @@ export const nav = [
 export const heroTone: Record<string, "dark" | "light"> = {
   "/": "dark",
   "/coaching": "light",
+  "/coaching/how-it-works": "light",
   "/about": "dark",
   "/transformations": "dark",
   "/apply": "light",
