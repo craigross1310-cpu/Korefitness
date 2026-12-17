@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUpRight, Clock, ListChecks, MessageCircle, Send } from 
 import { brand, forms, social } from "@/content/site";
 import { Reveal } from "@/components/ui/reveal";
 import { InstagramIcon } from "@/components/ui/instagram-icon";
-import { GoogleFormEmbed } from "@/components/forms/google-form-embed";
+import { ApplicationForm } from "@/components/forms/application-form";
 
 export const metadata: Metadata = {
   title: "Apply for Coaching",
@@ -38,7 +38,7 @@ export default function ApplyPage() {
                 <p className="mt-6 text-lg leading-relaxed text-cream/70">{pt.intro}</p>
               </Reveal>
               <Reveal delay={200}>
-                <FormMeta questions={pt.questions} tone="dark" />
+                <FormMeta tone="dark" />
               </Reveal>
               <Reveal delay={260}>
                 <ol className="mt-10 space-y-5 border-t border-cream/10 pt-8 text-sm">
@@ -58,7 +58,7 @@ export default function ApplyPage() {
           </aside>
           <div className="lg:col-span-8">
             <Reveal variant="fade">
-              <GoogleFormEmbed formKey="personalTraining" tone="dark" />
+              <ApplicationForm formKey="personalTraining" />
             </Reveal>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function ApplyPage() {
         <div className="container-x grid gap-12 lg:grid-cols-12 lg:gap-14">
           <div className="order-2 lg:order-1 lg:col-span-8">
             <Reveal variant="fade">
-              <GoogleFormEmbed formKey="enquiry" tone="light" />
+              <ApplicationForm formKey="enquiry" />
             </Reveal>
           </div>
           <aside className="order-1 lg:order-2 lg:col-span-4">
@@ -86,7 +86,7 @@ export default function ApplyPage() {
                 <p className="mt-6 text-lg leading-relaxed text-ink/70">{enq.intro}</p>
               </Reveal>
               <Reveal delay={200}>
-                <FormMeta questions={enq.questions} tone="light" />
+                <FormMeta tone="light" />
               </Reveal>
               <Reveal delay={260}>
                 <div className="mt-10 rounded-[1.25rem] border border-ink/10 bg-cream p-6">
@@ -219,7 +219,7 @@ function RouteCard({
   );
 }
 
-function FormMeta({ questions, tone }: { questions: number; tone: "dark" | "light" }) {
+function FormMeta({ tone }: { tone: "dark" | "light" }) {
   const muted = tone === "dark" ? "text-cream/55" : "text-ink/55";
   return (
     <ul className={`mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm ${muted}`}>
@@ -227,7 +227,7 @@ function FormMeta({ questions, tone }: { questions: number; tone: "dark" | "ligh
         <Clock className="size-4" aria-hidden /> About 5 minutes
       </li>
       <li className="flex items-center gap-2">
-        <ListChecks className="size-4" aria-hidden /> {questions} questions
+        <ListChecks className="size-4" aria-hidden /> 4 short steps
       </li>
     </ul>
   );

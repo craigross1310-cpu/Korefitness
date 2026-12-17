@@ -8,8 +8,8 @@
  *
  * Event names
  *   cta_click                      — any tracked call-to-action ({ cta, location, href })
- *   personal_training_application_viewed / _loaded / _submitted / _opened_new_tab
- *   coaching_enquiry_viewed / _loaded / _submitted / _opened_new_tab
+ *   personal_training_application_viewed / _started / _step_completed ({ step }) / _submitted / _failed / _opened_new_tab
+ *   coaching_enquiry_viewed / _started / _step_completed ({ step }) / _submitted / _failed / _opened_new_tab
  *   instagram_click                — any link to Instagram ({ location })
  */
 

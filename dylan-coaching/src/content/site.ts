@@ -62,9 +62,9 @@ export const social = {
 } as const;
 
 /**
- * The two Google Forms. Submissions go straight to Dylan's Google account.
- * `embedHeight` is the iframe height (px) needed to show every question
- * without an inner scrollbar; measured for mobile and desktop widths.
+ * The two Google Forms. The site shows its own styled version of each form
+ * (questions in src/content/application-form.ts) and submits the answers to
+ * these Google Forms, so responses still go straight to Dylan's Google account.
  */
 export const forms = {
   personalTraining: {
@@ -75,8 +75,6 @@ export const forms = {
     intro:
       "Ready to take the next step? Complete the application below and tell Dylan more about your goals.",
     url: "https://docs.google.com/forms/d/e/1FAIpQLScHy4i9GbNxm-NpYj6RmhVx32rsNlRJ045AwWIHdzTh_KWxUQ/viewform",
-    embedHeight: { mobile: 2680, desktop: 2420 },
-    questions: 12,
   },
   enquiry: {
     id: "enquire",
@@ -86,8 +84,6 @@ export const forms = {
     intro:
       "Have questions or want to find out more about working together? Send an enquiry and take the first step.",
     url: "https://docs.google.com/forms/d/e/1FAIpQLSekCVPTgXo_iIFn2eWk6pyR9ADIRosIJ-jC_uzkRnfY7aEhqQ/viewform",
-    embedHeight: { mobile: 2680, desktop: 2420 },
-    questions: 12,
   },
 } as const;
 
