@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/button";
 import { Reveal, RevealLines, ParallaxImage } from "@/components/reveal";
 import { SectionLabel } from "@/components/section-label";
 import { ClassFinder } from "@/components/class-finder";
+import { ClassIndex } from "@/components/class-index";
 import { CtaBand } from "@/components/cta-band";
 import { classes, type ClassType } from "@/data/classes";
 import { dayNames, sessions } from "@/data/timetable";
@@ -115,12 +116,30 @@ export default function ClassesPage() {
         </div>
       </PageHero>
 
+      {/* At a glance (moved from the home page) */}
+      <section className="bg-paper text-ink">
+        <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-32">
+          <div className="mb-14 grid gap-8 md:mb-20 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <SectionLabel index="01">At a glance</SectionLabel>
+              <RevealLines className="display mt-10 text-[2.5rem] sm:text-6xl lg:text-[4.6rem]" lines={["Every class,", <>at a <span className="serif-accent text-umber">glance.</span></>]} />
+            </div>
+            <Reveal delay={0.1} className="self-end lg:col-span-4 lg:col-start-9">
+              <p className="text-lg leading-relaxed text-ink/65">
+                Every class follows the official Lagree methodology. New? Start with Foundations, then find your favourite.
+              </p>
+            </Reveal>
+          </div>
+          <ClassIndex />
+        </div>
+      </section>
+
       {/* Class finder */}
       <section id="finder" className="scroll-mt-24 bg-ink">
         <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-32">
           <div className="mb-12 grid gap-8 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <SectionLabel index="01">Class finder</SectionLabel>
+              <SectionLabel index="02">Class finder</SectionLabel>
               <RevealLines className="display mt-10 text-[2.2rem] sm:text-5xl lg:text-[4rem]" lines={["Which class", <>is <span className="serif-accent text-glow">yours?</span></>]} />
             </div>
             <Reveal delay={0.1} className="self-end lg:col-span-4 lg:col-start-9">
@@ -139,7 +158,7 @@ export default function ClassesPage() {
             <span className="absolute left-5 top-5 bg-champagne px-3 py-2 eyebrow text-ink">Start here</span>
           </div>
           <div className="lg:col-span-7">
-            <SectionLabel index="02">{foundations.kicker}</SectionLabel>
+            <SectionLabel index="03">{foundations.kicker}</SectionLabel>
             <RevealLines className="display mt-8 text-[2.6rem] sm:text-6xl lg:text-[4.6rem] xl:text-[5.6rem]" lines={[foundations.name]} />
             <Reveal delay={0.1}>
               <p className="serif-accent mt-6 text-3xl leading-tight text-umber md:text-4xl">&ldquo;{foundations.quote}&rdquo;</p>
@@ -163,7 +182,7 @@ export default function ClassesPage() {
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/85 to-ink/30" />
         <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-40">
           <div className="max-w-3xl">
-            <SectionLabel index="03">{fullBody.kicker}</SectionLabel>
+            <SectionLabel index="04">{fullBody.kicker}</SectionLabel>
             <RevealLines className="display mt-8 text-5xl sm:text-7xl lg:text-[7.5rem]" lines={["Full", "Body"]} />
             <Reveal delay={0.1} className="mt-10 space-y-5 text-lg leading-relaxed text-ivory/75">
               {fullBody.description.map((d) => <p key={d}>{d}</p>)}
@@ -182,7 +201,7 @@ export default function ClassesPage() {
       {/* ABS & GLUTES: typographic, image right offset */}
       <section id={absGlutes.slug} className="scroll-mt-20 bg-bone text-ink">
         <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-36">
-          <SectionLabel index="04">{absGlutes.kicker}</SectionLabel>
+          <SectionLabel index="05">{absGlutes.kicker}</SectionLabel>
           <RevealLines className="display mt-8 text-[3.2rem] sm:text-7xl lg:text-[8rem]" lines={["Abs &", <><span className="serif-accent text-umber">Glutes</span></>]} />
           <div className="mt-14 grid gap-14 lg:grid-cols-12">
             <div className="lg:col-span-6">
@@ -226,7 +245,7 @@ export default function ClassesPage() {
             <p className="display absolute bottom-6 left-6 text-5xl md:text-7xl">Arms &amp; Abs</p>
           </div>
           <div className="lg:col-span-5">
-            <SectionLabel index="05">{armsAbs.kicker}</SectionLabel>
+            <SectionLabel index="06">{armsAbs.kicker}</SectionLabel>
             <Reveal className="mt-8 space-y-5 text-lg leading-relaxed text-ivory/75">
               <p>{armsAbs.summary}</p>
               {armsAbs.description.map((d) => <p key={d}>{d}</p>)}

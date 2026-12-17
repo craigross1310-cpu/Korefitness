@@ -16,6 +16,16 @@ export const metadata: Metadata = {
   alternates: { canonical: "/the-lagree-method" },
 };
 
+const principles = [
+  "High intensity",
+  "Low impact",
+  "Time under tension",
+  "Controlled movement",
+  "Muscular endurance",
+  "Core strength",
+  "Full-body conditioning",
+];
+
 const pillars = [
   {
     n: "01",
@@ -156,6 +166,16 @@ export default function MethodPage() {
             </Reveal>
             <Reveal delay={0.1}>
               <p className="text-sm text-ink/50">From the Aura Lagree Studio FAQ.</p>
+            </Reveal>
+            <Reveal delay={0.15} className="border-t border-ink/12 pt-8">
+              <p className="display text-xl md:text-2xl">
+                45 minutes. Full body. <span className="serif-accent text-umber">Total</span> focus.
+              </p>
+              <ul className="mt-6 flex flex-wrap gap-2">
+                {principles.map((p) => (
+                  <li key={p} className="rounded-full border border-ink/15 px-4 py-2 text-sm text-ink/75">{p}</li>
+                ))}
+              </ul>
             </Reveal>
           </div>
         </div>

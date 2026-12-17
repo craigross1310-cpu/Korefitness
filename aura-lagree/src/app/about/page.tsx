@@ -7,6 +7,8 @@ import { Reveal, RevealLines, ParallaxImage } from "@/components/reveal";
 import { SectionLabel } from "@/components/section-label";
 import { Accordion } from "@/components/accordion";
 import { Marquee } from "@/components/marquee";
+import { ExperienceScroller, type ExperienceItem } from "@/components/experience-scroller";
+import { InstagramGallery } from "@/components/instagram-gallery";
 import { faqs, team, testimonials } from "@/data/content";
 import { booking, facilities, fullAddress, maps, policies, studio } from "@/data/studio";
 
@@ -16,6 +18,44 @@ export const metadata: Metadata = {
     "Aura Lagree Studio, 100 Carnegie Road, Hillington, Glasgow G52 4JZ. Our story, our instructors, studio facilities, directions, parking and FAQs.",
   alternates: { canonical: "/about" },
 };
+
+const experience: ExperienceItem[] = [
+  {
+    title: "Small-group studio",
+    stat: `Max ${studio.classCapacity} per class`,
+    body: "Every class is capped at twelve, so your instructor sees every rep. Book your Megaformer, and it's yours for the next 45 minutes.",
+    image: "/images/reserved.jpg",
+    alt: "A Reserved sign on a Megaformer carriage",
+  },
+  {
+    title: "The Megaformer",
+    stat: "Specialist equipment",
+    body: "Lagree is built around a specialist machine with stronger resistance than a Pilates reformer: a moving carriage, springs, cables and platforms that keep muscles loaded from every angle.",
+    image: "/images/studio-wide.jpg",
+    alt: "A row of Megaformers in the Aura Lagree studio",
+  },
+  {
+    title: "Hands-on guidance",
+    stat: "Expert instructors",
+    body: "Experienced instructors observe every client, offering clear cues and hands-on corrections so your form and alignment stay right as the intensity rises.",
+    image: "/images/lunge-portrait.jpg",
+    alt: "A client holding a lunge on the Megaformer",
+  },
+  {
+    title: "Slow. Controlled. Relentless.",
+    stat: "The signature shake",
+    body: "Movements are slow and deliberate, with no momentum to hide behind. Expect to shake, sweat and feel the burn the following day.",
+    image: "/images/instructor-step.jpg",
+    alt: "An instructor stepping onto a Megaformer",
+  },
+  {
+    title: "A room that lifts you",
+    stat: "Welcoming, whatever your level",
+    body: "Warm light, good music and a genuinely warm welcome. First-timers and regulars train side by side, and instructors make sure everyone is looked after, whatever their level.",
+    image: "/images/class-in-session.jpg",
+    alt: "Clients smiling mid-class",
+  },
+];
 
 const instructorMentions = testimonials
   .filter((t) => /Laura|Nikki|Sara/.test(t.quote))
@@ -61,27 +101,28 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Philosophy */}
-      <section className="bg-ink">
+      {/* The Aura experience (moved from the home page) */}
+      <section id="experience" className="scroll-mt-20 bg-ink">
         <Marquee className="border-b border-ivory/10 py-8 display text-3xl text-ivory/15 md:text-5xl" items={["Slow is strong", "Control over momentum", "Tough on muscles", "Gentle on joints"]} />
-        <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-24 md:px-10 md:py-36 lg:grid-cols-12">
-          <div className="lg:col-span-5">
-            <SectionLabel index="02">Philosophy</SectionLabel>
-            <RevealLines className="display mt-10 text-[2.4rem] sm:text-6xl" lines={["Strength,", <>built <span className="serif-accent text-glow">slowly.</span></>]} />
+        <div className="mx-auto max-w-[1600px] px-5 pt-24 md:px-10 md:pt-36">
+          <div className="grid gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <SectionLabel index="02">The Aura experience</SectionLabel>
+              <RevealLines
+                className="display mt-10 text-[2.5rem] sm:text-6xl lg:text-[5rem]"
+                lines={["Forty-five", "minutes that", <><span className="serif-accent text-glow">belong</span> to you.</>]}
+              />
+            </div>
+            <Reveal delay={0.1} className="self-end lg:col-span-4 lg:col-start-9">
+              <p className="text-lg leading-relaxed text-ivory/65">
+                From the moment the door locks behind the last arrival, the room is yours: warm light, a Megaformer with your name on it, and
+                an instructor who&apos;s watching every rep.
+              </p>
+            </Reveal>
           </div>
-          <div className="grid gap-px bg-ivory/10 sm:grid-cols-3 lg:col-span-7">
-            {[
-              { t: "Intention", d: "Every movement is strength and endurance led: precise, controlled and deliberate." },
-              { t: "Attention", d: "Small classes, instructors who observe every client and correct form hands-on." },
-              { t: "Welcome", d: "Whether it's your first class or your fiftieth, you train side by side, at your level." },
-            ].map((p, i) => (
-              <Reveal key={p.t} delay={i * 0.08} className="bg-ink p-8">
-                <span className="font-serif text-5xl italic text-champagne/80">0{i + 1}</span>
-                <h3 className="display mt-8 text-xl">{p.t}</h3>
-                <p className="mt-4 leading-relaxed text-ivory/60">{p.d}</p>
-              </Reveal>
-            ))}
-          </div>
+        </div>
+        <div className="mx-auto mt-10 max-w-[1600px] px-5 pb-16 md:mt-20 md:px-10 md:pb-24">
+          <ExperienceScroller items={experience} />
         </div>
       </section>
 
@@ -146,12 +187,28 @@ export default function AboutPage() {
         </div>
       </section>
 
+      {/* Gallery (moved from the home page) */}
+      <section id="gallery" className="scroll-mt-20 bg-ink">
+        <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-36">
+          <div className="mb-14 flex flex-col gap-8 md:mb-20 md:flex-row md:items-end md:justify-between">
+            <div>
+              <SectionLabel index="05">From the studio</SectionLabel>
+              <RevealLines className="display mt-10 text-[2.2rem] sm:text-6xl lg:text-[4.4rem]" lines={[<><span className="serif-accent normal-case text-glow">@</span>auralagree</>, "studio"]} />
+            </div>
+            <Reveal delay={0.1}>
+              <ButtonLink href={studio.instagramUrl} variant="outline">Follow on Instagram</ButtonLink>
+            </Reveal>
+          </div>
+          <InstagramGallery />
+        </div>
+      </section>
+
       {/* Visit & contact */}
       <section id="contact" className="scroll-mt-20 bg-ivory text-ink">
         <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-36">
           <div className="grid gap-14 lg:grid-cols-12">
             <div className="lg:col-span-5">
-              <SectionLabel index="05">Visit</SectionLabel>
+              <SectionLabel index="06">Visit</SectionLabel>
               <RevealLines className="display mt-10 text-[2.4rem] sm:text-6xl" lines={["Find", <>the <span className="serif-accent text-umber">studio.</span></>]} />
               <address className="mt-12 space-y-8 not-italic">
                 <Reveal className="flex gap-5">
@@ -217,7 +274,7 @@ export default function AboutPage() {
       <section id="faq" className="scroll-mt-20 bg-ink">
         <div className="mx-auto grid max-w-[1600px] gap-14 px-5 py-24 md:px-10 md:py-36 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <SectionLabel index="06">FAQ</SectionLabel>
+            <SectionLabel index="07">FAQ</SectionLabel>
             <RevealLines className="display mt-10 text-[2.4rem] sm:text-6xl lg:text-5xl xl:text-6xl" lines={["Questions,", <><span className="serif-accent text-glow">answered.</span></>]} />
             <Reveal delay={0.1} className="mt-10 space-y-4 border-l border-champagne/50 pl-5 text-sm leading-relaxed text-ivory/60">
               <p><span className="text-ivory">Late arrivals:</span> {policies.lateArrival}</p>

@@ -17,11 +17,15 @@ const layout = [
   "col-span-6 md:col-span-3 aspect-[4/5] mt-12 md:mt-20",
 ];
 
-export function InstagramGallery({ limit = 8 }: { limit?: number }) {
+// Compact single row for teasers: four portrait tiles with a gentle stagger.
+const strip = ["aspect-[4/5]", "aspect-[4/5] mt-10 md:mt-16", "aspect-[4/5] md:mt-6", "aspect-[4/5] mt-10 md:mt-20"];
+
+export function InstagramGallery({ limit = 8, variant = "editorial" }: { limit?: number; variant?: "editorial" | "strip" }) {
+  const isStrip = variant === "strip";
   return (
-    <div className="grid grid-cols-12 items-start gap-3 md:gap-5">
-      {gallery.slice(0, limit).map((g, i) => (
-        <Reveal key={g.src} delay={(i % 4) * 0.08} className={cn("relative", layout[i % layout.length])}>
+    <div className={cn("grid items-start gap-3 md:gap-5", isStrip ? "grid-cols-2 md:grid-cols-4" : "grid-cols-12")}>
+      {gallery.slice(0, isStrip ? 4 : limit).map((g, i) => (
+        <Reveal key={g.src} delay={(i % 4) * 0.08} className={cn("relative", isStrip ? strip[i] : layout[i % layout.length])}>
           <a
             href={studio.instagramUrl}
             target="_blank"

@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 import { PageTransition } from "@/components/page-transition";
 import { ButtonLink } from "@/components/button";
 import { Reveal, RevealLines, ParallaxImage } from "@/components/reveal";
 import { SectionLabel } from "@/components/section-label";
 import { Marquee } from "@/components/marquee";
-import { TempoDiagram } from "@/components/tempo-diagram";
-import { ExperienceScroller } from "@/components/experience-scroller";
-import { ClassIndex } from "@/components/class-index";
+import { HoverIndex, type IndexItem } from "@/components/hover-index";
 import { Testimonials } from "@/components/testimonials";
 import { InstagramGallery } from "@/components/instagram-gallery";
 import { CtaBand } from "@/components/cta-band";
 import { studio } from "@/data/studio";
+import { sessions } from "@/data/timetable";
+import { priceById } from "@/data/pricing";
 
 export const metadata: Metadata = {
   title: { absolute: "Aura Lagree Studio | Stronger Than You Think | Lagree in Glasgow" },
@@ -22,51 +21,44 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-const principles = [
-  "High intensity",
-  "Low impact",
-  "Time under tension",
-  "Controlled movement",
-  "Muscular endurance",
-  "Core strength",
-  "Full-body conditioning",
-];
+const trial = priceById("starter-trial");
 
-const experience = [
+/** The home page is the front door: one line per sub-page, with the detail living there. */
+const explore: IndexItem[] = [
   {
-    title: "Small-group studio",
-    stat: `Max ${studio.classCapacity} per class`,
-    body: "Every class is capped at twelve, so your instructor sees every rep. Book your Megaformer, and it's yours for the next 45 minutes.",
-    image: "/images/reserved.jpg",
-    alt: "A Reserved sign on a Megaformer carriage",
-  },
-  {
-    title: "The Megaformer",
-    stat: "Specialist equipment",
-    body: "Lagree is built around a specialist machine with stronger resistance than a Pilates reformer: a moving carriage, springs, cables and platforms that keep muscles loaded from every angle.",
-    image: "/images/studio-wide.jpg",
-    alt: "A row of Megaformers in the Aura Lagree studio",
-  },
-  {
-    title: "Hands-on guidance",
-    stat: "Expert instructors",
-    body: "Experienced instructors observe every client, offering clear cues and hands-on corrections so your form and alignment stay right as the intensity rises.",
-    image: "/images/lunge-portrait.jpg",
-    alt: "A client holding a lunge on the Megaformer",
-  },
-  {
-    title: "Slow. Controlled. Relentless.",
-    stat: "The signature shake",
-    body: "Movements are slow and deliberate, with no momentum to hide behind. Expect to shake, sweat and feel the burn the following day.",
+    href: "/the-lagree-method",
+    title: "The Method",
+    summary: "45 minutes. Full body. Total focus. Why slow, controlled movement builds serious strength.",
+    kicker: "Not Pilates",
     image: "/images/instructor-step.jpg",
-    alt: "An instructor stepping onto a Megaformer",
   },
   {
-    title: "A room that lifts you",
-    stat: "Welcoming, whatever your level",
-    body: "Warm light, good music and a genuinely warm welcome. First-timers and regulars train side by side, and instructors make sure everyone is looked after, whatever their level.",
+    href: "/classes",
+    title: "Classes",
+    summary: "Foundations, Full Body, Abs & Glutes and Arms & Abs. Find the one that's right for you.",
+    kicker: "Start with Foundations",
     image: "/images/class-in-session.jpg",
-    alt: "Clients smiling mid-class",
+  },
+  {
+    href: "/timetable",
+    title: "Timetable",
+    summary: `${sessions.length} classes a week, seven days a week, from 06:30.`,
+    kicker: "Book a class",
+    image: "/images/studio-wide.jpg",
+  },
+  {
+    href: "/pricing",
+    title: "Pricing",
+    summary: `New to Lagree? The ${trial.name} is ${trial.credits} classes for £${trial.price}.`,
+    kicker: "From £25",
+    image: "/images/reserved.jpg",
+  },
+  {
+    href: "/about",
+    title: "The Studio",
+    summary: "Small classes, expert instructors, showers and lockers, in Hillington, Glasgow.",
+    kicker: "Visit us",
+    image: "/images/lunge-portrait.jpg",
   },
 ];
 
@@ -137,24 +129,20 @@ export default function HomePage() {
 
       {/* ───────────────────────── INTRODUCTION ───────────────────────── */}
       <section id="intro" className="relative bg-ivory text-ink">
-        <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-24 md:px-10 md:py-40 lg:grid-cols-12">
+        <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-24 md:px-10 md:py-36 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <SectionLabel index="01">Introducing Aura</SectionLabel>
             <RevealLines
               className="display mt-10 text-[2.7rem] sm:text-6xl lg:text-[5.6rem]"
               lines={["Not your", "typical", <><span className="serif-accent text-umber">workout.</span></>]}
             />
-            <Reveal delay={0.1} className="mt-12 grid gap-8 md:grid-cols-2 md:gap-12">
+            <Reveal delay={0.1} className="mt-12 max-w-xl">
               <p className="text-lg leading-relaxed text-ink/75">
-                Aura Lagree Studio is Glasgow&apos;s first studio dedicated to the Lagree Method: a precision-focused technique designed to
-                powerfully strengthen, tighten and sculpt muscles while minimising strain on joints and connective tissue.
-              </p>
-              <p className="text-lg leading-relaxed text-ink/75">
-                Slow, controlled movements against constant resistance build strength and endurance without the pounding of high-impact
-                training. It&apos;s tough on muscles, gentle on joints, and over in 45 minutes. Prepare to shake.
+                Glasgow&apos;s first Lagree studio. Slow, controlled movements against constant resistance build strength and endurance,
+                tough on muscles and gentle on joints, in 45 minutes. Prepare to shake.
               </p>
             </Reveal>
-            <Reveal delay={0.2} className="mt-14 flex flex-wrap items-center gap-x-10 gap-y-4">
+            <Reveal delay={0.2} className="mt-12 flex flex-wrap items-center gap-x-10 gap-y-4">
               <ButtonLink href="/the-lagree-method" variant="ink">How Lagree works</ButtonLink>
               <p className="eyebrow text-ink/50">It&apos;s not Pilates. It&apos;s Lagree.</p>
             </Reveal>
@@ -163,7 +151,7 @@ export default function HomePage() {
             <ParallaxImage
               src="/images/lunge-portrait.jpg"
               alt="A client in a deep lunge on the Megaformer beneath the Aura Lagree lettering"
-              className="aspect-[3/4] w-full lg:mt-24"
+              className="aspect-[3/4] w-full lg:mt-12"
               sizes="(min-width:1024px) 40vw, 100vw"
               imgClassName="object-[center_30%]"
             />
@@ -175,118 +163,45 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ───────────────────────── THE AURA EXPERIENCE ───────────────────────── */}
-      <section className="relative bg-ink">
-        <div className="mx-auto max-w-[1600px] px-5 pt-24 md:px-10 md:pt-40">
-          <div className="grid gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <SectionLabel index="02">The Aura experience</SectionLabel>
-              <RevealLines
-                className="display mt-10 text-[2.5rem] sm:text-6xl lg:text-[5rem]"
-                lines={["Forty-five", "minutes that", <><span className="serif-accent text-glow">belong</span> to you.</>]}
-              />
-            </div>
-            <Reveal delay={0.1} className="self-end lg:col-span-4 lg:col-start-9">
-              <p className="text-lg leading-relaxed text-ivory/65">
-                From the moment the door locks behind the last arrival, the room is yours: warm light, a Megaformer with your name on it, and
-                an instructor who&apos;s watching every rep.
-              </p>
-            </Reveal>
-          </div>
-        </div>
-        <div className="mx-auto mt-10 max-w-[1600px] px-5 pb-16 md:mt-20 md:px-10 md:pb-24">
-          <ExperienceScroller items={experience} />
-        </div>
-      </section>
-
-      {/* ───────────────────────── THE METHOD ───────────────────────── */}
-      <section className="relative overflow-hidden bg-coal">
-        <div className="mx-auto grid max-w-[1600px] gap-16 px-5 py-24 md:px-10 md:py-40 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <SectionLabel index="03">The method</SectionLabel>
-            <RevealLines
-              className="display mt-10 text-[2.4rem] sm:text-6xl lg:text-[4.6rem]"
-              lines={["45 minutes.", "Full body.", <><span className="serif-accent text-glow">Total</span> focus.</>]}
-            />
-            <Reveal delay={0.1} className="mt-10 space-y-6 text-lg leading-relaxed text-ivory/70">
-              <p>
-                Lagree may look like reformer Pilates. It isn&apos;t. It&apos;s a high intensity, low impact strength and endurance workout,
-                performed on a specialist machine with stronger resistance and built on body-building principles like time under tension and
-                progressive overload.
-              </p>
-              <p>
-                There&apos;s no jumping and no heavy impact. Just slow, controlled movement that keeps your muscles working from the first count
-                to the last.
-              </p>
-            </Reveal>
-            <Reveal delay={0.2}>
-              <ul className="mt-10 flex flex-wrap gap-2">
-                {principles.map((p) => (
-                  <li key={p} className="rounded-full border border-ivory/15 px-4 py-2 text-sm text-ivory/80">{p}</li>
-                ))}
-              </ul>
-            </Reveal>
-          </div>
-          <div className="flex flex-col justify-center lg:col-span-5 lg:col-start-8">
-            <Reveal className="border border-ivory/10 bg-ink/60 p-8 md:p-12">
-              <p className="eyebrow text-ivory/50">Why slow works</p>
-              <p className="mt-4 text-2xl leading-snug md:text-3xl">
-                Same movement. <span className="serif-accent text-glow">Very</span> different load.
-              </p>
-              <div className="mt-12">
-                <TempoDiagram />
-              </div>
-              <Link href="/the-lagree-method" className="group mt-12 inline-flex items-center gap-3 eyebrow text-ivory/80 hover:text-glow">
-                Meet the method <ArrowRight aria-hidden strokeWidth={1.25} className="size-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </Reveal>
-          </div>
-        </div>
-      </section>
-
-      {/* ───────────────────────── CLASSES ───────────────────────── */}
+      {/* ───────────────────────── EXPLORE ───────────────────────── */}
       <section className="bg-paper text-ink">
-        <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-40">
+        <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-36">
           <div className="mb-14 grid gap-8 md:mb-20 lg:grid-cols-12">
             <div className="lg:col-span-7">
-              <SectionLabel index="04">Classes</SectionLabel>
-              <RevealLines className="display mt-10 text-[2.5rem] sm:text-6xl lg:text-[4.6rem]" lines={["Four ways", <>to <span className="serif-accent text-umber">shake.</span></>]} />
+              <SectionLabel index="02">Explore</SectionLabel>
+              <RevealLines className="display mt-10 text-[2.5rem] sm:text-6xl lg:text-[4.6rem]" lines={["Find your", <>way <span className="serif-accent text-umber">in.</span></>]} />
             </div>
             <Reveal delay={0.1} className="self-end lg:col-span-4 lg:col-start-9">
-              <p className="text-lg leading-relaxed text-ink/65">
-                Every class follows the official Lagree methodology. New? Start with Foundations, then find your favourite.
-              </p>
+              <p className="text-lg leading-relaxed text-ink/65">Everything you need to know before your first class, one page at a time.</p>
             </Reveal>
           </div>
-          <ClassIndex />
-          <Reveal className="mt-14 flex flex-wrap gap-3">
-            <ButtonLink href="/classes" variant="ink">Explore all classes</ButtonLink>
-            <ButtonLink href="/timetable" variant="outline">View the timetable</ButtonLink>
-          </Reveal>
+          <HoverIndex items={explore} />
         </div>
       </section>
 
       {/* ───────────────────────── SOCIAL PROOF ───────────────────────── */}
       <section className="relative bg-bone text-ink">
         <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-36">
-          <SectionLabel index="05" className="mb-14">In their words</SectionLabel>
+          <SectionLabel index="03" className="mb-14">In their words</SectionLabel>
           <Testimonials />
         </div>
       </section>
 
       {/* ───────────────────────── INSTAGRAM ───────────────────────── */}
       <section className="bg-ink">
-        <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-40">
-          <div className="mb-14 flex flex-col gap-8 md:mb-20 md:flex-row md:items-end md:justify-between">
+        <div className="mx-auto max-w-[1600px] px-5 py-24 md:px-10 md:py-32">
+          <div className="mb-12 flex flex-col gap-8 md:mb-16 md:flex-row md:items-end md:justify-between">
             <div>
-              <SectionLabel index="06">From the studio</SectionLabel>
-              <RevealLines className="display mt-10 text-[2.2rem] sm:text-6xl lg:text-[4.4rem]" lines={[<><span className="serif-accent normal-case text-glow">@</span>auralagree</>, "studio"]} />
+              <SectionLabel index="04">From the studio</SectionLabel>
+              <p className="display mt-8 text-3xl sm:text-5xl">
+                <span className="serif-accent normal-case text-glow">@</span>auralagreestudio
+              </p>
             </div>
             <Reveal delay={0.1}>
               <ButtonLink href={studio.instagramUrl} variant="outline">Follow on Instagram</ButtonLink>
             </Reveal>
           </div>
-          <InstagramGallery />
+          <InstagramGallery variant="strip" />
         </div>
       </section>
 
