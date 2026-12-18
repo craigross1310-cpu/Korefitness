@@ -64,8 +64,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-GB">
       <body>
         <Header />
-        {children}
-        <Footer />
+        {/* Clips decorative overhangs so nothing can scroll the page sideways */}
+        <div className="overflow-x-clip">
+          {children}
+          <Footer />
+        </div>
         <RevealObserver />
         <script
           type="application/ld+json"

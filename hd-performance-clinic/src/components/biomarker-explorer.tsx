@@ -35,9 +35,9 @@ export function BiomarkerExplorer({ categories }: { categories: BiomarkerCategor
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Category list */}
-      <div className="lg:col-span-4">
+      <div className="min-w-0 lg:col-span-4">
         <label className="relative block">
           <span className="sr-only">Search biomarkers</span>
           <Search className="pointer-events-none absolute top-1/2 left-5 size-4 -translate-y-1/2 text-white/40" aria-hidden />
@@ -116,7 +116,7 @@ export function BiomarkerExplorer({ categories }: { categories: BiomarkerCategor
         aria-labelledby={results ? undefined : `${baseId}-tab-${active.id}`}
         aria-label={results ? "Search results" : undefined}
         aria-live="polite"
-        className="min-h-[32rem] rounded-[1.75rem] border border-white/10 bg-white/[0.03] p-6 sm:p-10 lg:col-span-8"
+        className="min-h-[32rem] min-w-0 rounded-[1.75rem] border border-white/10 bg-white/[0.03] p-6 sm:p-10 lg:col-span-8"
       >
         {results && results.length === 0 && (
           <p className="py-16 text-center text-white/60">

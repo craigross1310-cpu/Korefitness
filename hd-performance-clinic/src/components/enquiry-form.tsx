@@ -125,7 +125,7 @@ export function EnquiryForm() {
       )}
 
       {/* Honeypot */}
-      <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+      <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-0 w-0 overflow-hidden opacity-0">
         <label>
           Company <input type="text" name="company" tabIndex={-1} autoComplete="off" />
         </label>

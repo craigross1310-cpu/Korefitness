@@ -68,6 +68,10 @@
     text-rendering: optimizeLegibility;
     scroll-padding-top: 6rem;
   }
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     @apply bg-paper text-ink font-sans antialiased;
   }
