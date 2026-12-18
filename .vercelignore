@@ -7,3 +7,5 @@ supabase/.temp
 supabase/.branches
 tests
 *.tsbuildinfo
+# Separate project with its own Vercel deployment
+hd-performance-clinic

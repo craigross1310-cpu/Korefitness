@@ -1,0 +1,226 @@
+@import "tailwindcss";
+@import "@fontsource/bebas-neue/latin-400.css";
+@import "@fontsource-variable/montserrat/wght.css";
+
+/* =============================================================================
+   HD Performance Clinic design tokens
+   Monochrome, taken from the logo: white on near-black, condensed display type
+   (price list) and a wide geometric sans (the "PERFORMANCE CLINIC" wordmark).
+   Blood red is taken from the HD Blood Clinic drop and is reserved for blood
+   testing. Dopamine blue appears only in the partnership section.
+   ========================================================================== */
+@theme {
+  --color-ink: #0b0b0c;
+  --color-coal: #121214;
+  --color-graphite: #1b1b1e;
+  --color-steel: #2a2a2e;
+  --color-smoke: #6c6c72;
+  --color-mist: #a6a6ab;
+  --color-line: #e2ded7;
+  --color-bone: #ece8e1;
+  --color-paper: #f6f4f0;
+  --color-white: #ffffff;
+
+  --color-blood: #e1392f;
+  --color-blood-deep: #a51e17;
+  --color-blood-ink: #160404;
+  --color-dopamine: #4595ba;
+  --color-tbc: #e6b04a;
+
+  --font-sans: "Montserrat Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bebas Neue", "Arial Narrow", "Helvetica Neue", Impact, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --animate-rise: rise 1s var(--ease-out-expo) both;
+  --animate-fade: fade 1.2s ease-out both;
+  --animate-unveil: unveil 1.4s var(--ease-out-expo) both;
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-drift: drift 14s ease-in-out infinite alternate;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(28px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes unveil {
+    from { clip-path: inset(100% 0 0 0); transform: scale(1.08); }
+    to { clip-path: inset(0 0 0 0); transform: scale(1); }
+  }
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes drift {
+    from { transform: translate3d(0, 0, 0) rotate(0deg); }
+    to { transform: translate3d(-2%, 3%, 0) rotate(-3deg); }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: 6rem;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+  ::selection {
+    @apply bg-ink text-white;
+  }
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  input, select, textarea, button {
+    font: inherit;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  .display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 0.88;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+  }
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+  }
+  .text-outline {
+    color: transparent;
+    -webkit-text-stroke: 1.5px currentColor;
+  }
+  .text-outline-white {
+    color: transparent;
+    -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.85);
+  }
+  .container-x {
+    @apply mx-auto w-full max-w-[88rem] px-5 sm:px-8 lg:px-12;
+  }
+  .grain {
+    position: relative;
+    isolation: isolate;
+  }
+  .grain::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Brush-stroke price tag, echoing the clinic's own price list */
+  .brush {
+    -webkit-mask: url("/brush.svg") center / 100% 100% no-repeat;
+    mask: url("/brush.svg") center / 100% 100% no-repeat;
+  }
+
+  /* Hairline grid used on the blood testing page */
+  .grid-lines {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    background-size: 72px 72px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Scroll reveals. Hidden only when scripting is on, so content is never lost.
+   ------------------------------------------------------------------------- */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(32px);
+    transition:
+      opacity 0.9s var(--ease-out-expo),
+      transform 1.1s var(--ease-out-expo);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-reveal="fade"] {
+    transform: none;
+  }
+  [data-reveal="image"] {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 100% 0);
+    transition: clip-path 1.3s var(--ease-out-expo);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-reveal="image"] > * {
+    transform: scale(1.12);
+    transition: transform 1.8s var(--ease-out-expo);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+  }
+  [data-reveal="image"].is-in {
+    clip-path: inset(0 0 0 0);
+  }
+  [data-reveal="image"].is-in > * {
+    transform: scale(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Page transitions (React <ViewTransition>)
+   ------------------------------------------------------------------------- */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page) {
+  animation: 220ms ease-in both vt-out;
+}
+::view-transition-new(.page) {
+  animation: 520ms var(--ease-out-expo) 120ms both vt-in;
+}
+@keyframes vt-out {
+  to { opacity: 0; transform: translateY(-12px); }
+}
+@keyframes vt-in {
+  from { opacity: 0; transform: translateY(24px); }
+}
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
