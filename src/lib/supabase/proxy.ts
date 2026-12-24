@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/database.types";
-import { getFeatures } from "@/lib/tier";
+import { getFeatures, isDemo } from "@/lib/tier";
 
 const MEMBER_PATHS = ["/dashboard", "/classes", "/membership", "/bookings", "/profile", "/progress"];
 const AUTH_PATHS = ["/login", "/signup"];
@@ -15,7 +15,9 @@ const GATED: Array<[string, "goals" | "insights"]> = [
 /** Refreshes the Supabase session cookie and does optimistic route guarding. */
 export async function updateSession(request: NextRequest) {
   const gated = GATED.find(([p]) => request.nextUrl.pathname === p || request.nextUrl.pathname.startsWith(p + "/"));
-  if (gated && !getFeatures()[gated[1]]) {
+  // The package comparison page is a sales page for the demo sites only.
+  const demoOnly = request.nextUrl.pathname === "/packages" && !isDemo();
+  if (demoOnly || (gated && !getFeatures()[gated[1]])) {
     return NextResponse.rewrite(new URL("/not-in-this-package", request.url), { status: 404 });
   }
 
