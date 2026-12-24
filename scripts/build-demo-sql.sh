@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Migrations already applied to the existing demo projects.
-DEMO_BASELINE=20261210000005
+DEMO_BASELINE=20261224000007
 
 migrations() {
   for f in supabase/migrations/*.sql; do

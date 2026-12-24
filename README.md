@@ -139,6 +139,7 @@ The database tests (66) cover:
    npx supabase db push
    ```
    or by pasting `supabase/production/kore-production-setup.sql` into the SQL Editor and running it once.
+   New Supabase projects don't give the app's roles access to tables automatically, so every migration that adds a table must grant access explicitly (see `20261224000008_explicit_grants.sql`).
    This creates the tables, functions and security policies, plus Kore's real set-up: gym details, opening hours, the three memberships, three class types with drop-in prices, and the 14 weekly sessions.
 3. **Authentication → URL Configuration.**
    - Set **Site URL** to your domain, e.g. `https://kore.example.com`.
