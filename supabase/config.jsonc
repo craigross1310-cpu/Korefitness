@@ -285,11 +285,11 @@
       // Branded auth emails. Mirror these in the hosted project:
       // Dashboard → Authentication → Emails (see README).
       "template": {
-        "invite": { "subject": "Your KORE Fitness account", "content_path": "./supabase/templates/invite.html" },
-        "confirmation": { "subject": "Confirm your email for KORE Fitness", "content_path": "./supabase/templates/confirmation.html" },
-        "recovery": { "subject": "Reset your KORE Fitness password", "content_path": "./supabase/templates/recovery.html" },
-        "email_change": { "subject": "Confirm your new email for KORE Fitness", "content_path": "./supabase/templates/email_change.html" },
-        "magic_link": { "subject": "Your KORE Fitness sign-in link", "content_path": "./supabase/templates/magic_link.html" }
+        "invite": { "subject": "Your Kore Fitness & Nutrition account", "content_path": "./supabase/templates/invite.html" },
+        "confirmation": { "subject": "Confirm your email for Kore Fitness & Nutrition", "content_path": "./supabase/templates/confirmation.html" },
+        "recovery": { "subject": "Reset your Kore Fitness & Nutrition password", "content_path": "./supabase/templates/recovery.html" },
+        "email_change": { "subject": "Confirm your new email for Kore Fitness & Nutrition", "content_path": "./supabase/templates/email_change.html" },
+        "magic_link": { "subject": "Your Kore Fitness & Nutrition sign-in link", "content_path": "./supabase/templates/magic_link.html" }
       },
 
       // Uncomment to customize notification email template
