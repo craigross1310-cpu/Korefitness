@@ -33,7 +33,7 @@ describe("money and plans", () => {
     expect(formatMoney(8050, "gbp", { compact: true })).toBe("£80.50");
   });
   it("describes plan access", () => {
-    expect(describeAccess({ access_all_classes: true, allowed_weekdays: [] })).toBe("All scheduled classes");
+    expect(describeAccess({ access_all_classes: true, allowed_weekdays: [] })).toBe("Every session in the timetable");
     expect(describeAccess({ access_all_classes: false, allowed_weekdays: [1, 3, 5, 6] })).toBe("Mon · Wed · Fri · Sat");
   });
 });
@@ -49,5 +49,24 @@ describe("availability label", () => {
   });
   it("never shows negative spaces after a capacity reduction", () => {
     expect(availabilityLabel({ capacity: 10, booked: 12, waitlist: 0 })).toBe("Full");
+  });
+});
+
+describe("membership wording", () => {
+  it("describes billing periods", async () => {
+    const { billingPeriod, billingAdverb } = await import("./format");
+    expect(billingPeriod({ billing_interval: "week", billing_interval_count: 4 })).toBe("4 weeks");
+    expect(billingPeriod({ billing_interval: "month", billing_interval_count: 1 })).toBe("month");
+    expect(billingAdverb({ billing_interval: "week", billing_interval_count: 4 })).toBe("every 4 weeks");
+    expect(billingAdverb({ billing_interval: "month" })).toBe("monthly");
+  });
+  it("describes class-type and weekly limits", async () => {
+    const { describeAccess } = await import("./format");
+    const names = new Map([["a", "Large Group"], ["b", "Saturday Conditioning"]]);
+    const days = [1, 2, 3, 4, 5, 6, 7];
+    expect(describeAccess({ access_all_classes: false, allowed_weekdays: days, allowed_class_ids: ["a", "b"] }, names))
+      .toBe("Large Group & Saturday Conditioning");
+    expect(describeAccess({ access_all_classes: false, allowed_weekdays: days, allowed_class_ids: ["a", "b"], sessions_per_week: 3 }, names))
+      .toBe("Any 3 sessions a week · Large Group & Saturday Conditioning");
   });
 });

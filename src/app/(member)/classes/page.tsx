@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireProfile } from "@/lib/auth";
 import { getMembership, getTimetable, membershipAccess, weekStartKey } from "@/lib/data/member";
-import { getGymSettings } from "@/lib/data/public";
+import { classNameMap, getClassTypes, getGymSettings } from "@/lib/data/public";
 import { addDaysKey, describeAccess, londonDateKey } from "@/lib/format";
 import { PageHeader } from "@/components/ui/page-header";
 import { Notice } from "@/components/ui/notice";
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Classes" };
 export default async function ClassesPage({ searchParams }: PageProps<"/classes">) {
   const sp = await searchParams;
   const profile = await requireProfile("/classes");
-  const [membership, settings] = await Promise.all([getMembership(profile.id), getGymSettings()]);
+  const [membership, settings, types] = await Promise.all([getMembership(profile.id), getGymSettings(), getClassTypes()]);
   const access = membershipAccess(profile.status, membership);
 
   const today = londonDateKey();
@@ -36,8 +36,8 @@ export default async function ClassesPage({ searchParams }: PageProps<"/classes"
         title="Book a class"
         description={
           access.state === "ok" && membership
-            ? `${membership.plan.name}: ${describeAccess(membership.plan)}`
-            : "Coached small group sessions. Capped numbers, every time."
+            ? `${membership.plan.name}: ${describeAccess(membership.plan, classNameMap(types))}`
+            : "Coached sessions, one hour each. Capped numbers, every time."
         }
       />
 

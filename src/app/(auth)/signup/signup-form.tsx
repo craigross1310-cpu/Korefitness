@@ -9,7 +9,7 @@ import { SubmitButton } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/notice";
 import { ActionForm } from "@/components/ui/action-form";
 
-export function SignupForm({ plan }: { plan?: { slug: string; name: string; price: string } }) {
+export function SignupForm({ plan, notice }: { plan?: { slug: string; name: string; price: string }; notice?: string | null }) {
   const [state, action, pending] = useActionState(signUp, null);
 
   if (state?.ok) {
@@ -34,7 +34,7 @@ export function SignupForm({ plan }: { plan?: { slug: string; name: string; pric
       <h1 className="mt-2 font-display text-3xl font-semibold uppercase">Join KORE</h1>
       <p className="mt-2 text-[15px] text-mute">
         {plan ? (
-          <>Create your account, then pay securely for <span className="font-medium text-ink">{plan.name}</span> ({plan.price}/month).</>
+          <>Create your account, then pay securely for <span className="font-medium text-ink">{plan.name}</span> ({plan.price}).</>
         ) : (
           "Create your account, then choose your membership."
         )}
@@ -55,7 +55,7 @@ export function SignupForm({ plan }: { plan?: { slug: string; name: string; pric
         <Field label="Password" htmlFor="password" error={fe.password} hint="At least 8 characters.">
           <Input id="password" name="password" type="password" autoComplete="new-password" required minLength={8} aria-invalid={!!fe.password} />
         </Field>
-        <Checkbox name="terms" label="I agree to the KORE membership terms" description="Monthly rolling membership. Cancel any time from your account." />
+        <Checkbox name="terms" label="I agree to the membership terms" description={notice ? `Rolling membership. Cancel from your account with ${notice}.` : "Rolling membership. Cancel any time from your account."} />
         <SubmitButton size="lg" className="w-full" pendingLabel="Creating account…">Continue</SubmitButton>
       </ActionForm>
 

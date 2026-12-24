@@ -69,6 +69,8 @@ export function ClassCard({ session: s, access, compact }: Props) {
     );
   } else if (!s.bookable) {
     action = <span className="text-[13px] text-mute">Opens soon</span>;
+  } else if (s.weekFull) {
+    action = <span className="text-[13px] text-mute">{compact ? "Week used" : "Weekly sessions used"}</span>;
   } else if (full) {
     action = (
       <Button size="sm" variant="secondary" loading={pending} onClick={() => run(() => joinWaitlist(s.id))}>

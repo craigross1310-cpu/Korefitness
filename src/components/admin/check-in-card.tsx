@@ -4,27 +4,30 @@ import { addDaysKey, formatDate, formatDateTime } from "@/lib/format";
 import { Avatar } from "@/components/ui/avatar";
 import { CheckInReplyForm } from "@/app/admin/check-ins/reply-form";
 import { cn } from "@/lib/cn";
+import { checkInFlags, formatSteps } from "@/lib/check-in";
 
 export type AdminCheckIn = {
-  id: string; user_id: string; week_start: string; energy: number; sleep: number; mood: number;
+  id: string; user_id: string; week_start: string; energy: number | null; sleep: number | null; mood: number | null;
+  avg_daily_steps: number | null; protein_days: number | null; water_litres: number | null; sessions_completed: number | null;
   body_weight_kg: number | null; wins: string | null; struggles: string | null;
   coach_reply: string | null; coach_replied_at: string | null; created_at: string;
   profiles?: { full_name: string; email: string } | null;
   goal_progress: { value: number; member_goals: { title: string; unit: string | null; target_value: number | null } | null }[];
 };
 
-function Score({ label, value }: { label: string; value: number }) {
+function Metric({ label, value, warn }: { label: string; value: React.ReactNode; warn?: boolean }) {
   return (
     <div className="rounded-xl bg-paper px-3 py-2 text-center ring-1 ring-line">
       <p className="text-[11px] text-mute">{label}</p>
-      <p className={cn("tabular font-semibold", value <= 2 && "text-bad")}>{value}<span className="text-mute">/5</span></p>
+      <p className={cn("tabular font-semibold", warn && "text-bad")}>{value ?? "—"}</p>
     </div>
   );
 }
 
 /** One check-in as the coach sees it, with an inline reply form if unanswered. */
 export function CheckInCard({ c, showMember = true }: { c: AdminCheckIn; showMember?: boolean }) {
-  const low = [c.energy, c.sleep, c.mood].some((v) => v <= 2);
+  const flags = checkInFlags(c);
+  const legacy = c.avg_daily_steps === null && c.energy !== null;
   return (
     <article className="rounded-3xl bg-white p-5 ring-1 ring-line shadow-soft sm:p-6">
       <div className="flex items-start justify-between gap-3">
@@ -39,17 +42,24 @@ export function CheckInCard({ c, showMember = true }: { c: AdminCheckIn; showMem
         ) : (
           <p className="text-sm font-semibold">Week of {formatDate(c.week_start)} – {formatDate(addDaysKey(c.week_start, 6))}</p>
         )}
-        {low && !c.coach_reply && <span className="shrink-0 rounded-full bg-warn-soft px-2.5 py-1 text-[11px] font-semibold text-warn">Low scores</span>}
+        {flags.length > 0 && !c.coach_reply && <span className="shrink-0 rounded-full bg-warn-soft px-2.5 py-1 text-[11px] font-semibold text-warn">{flags.join(" · ")}</span>}
       </div>
-      <div className="mt-4 grid grid-cols-4 gap-2">
-        <Score label="Energy" value={c.energy} />
-        <Score label="Sleep" value={c.sleep} />
-        <Score label="Mood" value={c.mood} />
-        <div className="rounded-xl bg-paper px-3 py-2 text-center ring-1 ring-line">
-          <p className="text-[11px] text-mute">Weight</p>
-          <p className="tabular font-semibold">{c.body_weight_kg ?? "—"}</p>
+      {legacy ? (
+        <div className="mt-4 grid grid-cols-4 gap-2">
+          <Metric label="Energy" value={<>{c.energy}<span className="text-mute">/5</span></>} warn={(c.energy ?? 5) <= 2} />
+          <Metric label="Sleep" value={<>{c.sleep}<span className="text-mute">/5</span></>} warn={(c.sleep ?? 5) <= 2} />
+          <Metric label="Mood" value={<>{c.mood}<span className="text-mute">/5</span></>} warn={(c.mood ?? 5) <= 2} />
+          <Metric label="Weight" value={c.body_weight_kg} />
         </div>
-      </div>
+      ) : (
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <Metric label="Steps / day" value={c.avg_daily_steps !== null ? formatSteps(c.avg_daily_steps) : null} warn={(c.avg_daily_steps ?? 99999) < 5000} />
+          <Metric label="Protein days" value={c.protein_days !== null ? <>{c.protein_days}<span className="text-mute">/7</span></> : null} warn={(c.protein_days ?? 7) <= 2} />
+          <Metric label="Water / day" value={c.water_litres !== null ? `${c.water_litres} L` : null} warn={(c.water_litres ?? 9) < 1.5} />
+          <Metric label="Sessions" value={c.sessions_completed} warn={c.sessions_completed === 0} />
+          <Metric label="Weight" value={c.body_weight_kg ? `${c.body_weight_kg} kg` : null} />
+        </div>
+      )}
       {c.goal_progress.length > 0 && (
         <ul className="mt-4 space-y-1 text-[14px]">
           {c.goal_progress.map((g, i) => g.member_goals && (
@@ -75,4 +85,4 @@ export function CheckInCard({ c, showMember = true }: { c: AdminCheckIn; showMem
   );
 }
 
-export const CHECK_IN_SELECT = "id, user_id, week_start, energy, sleep, mood, body_weight_kg, wins, struggles, coach_reply, coach_replied_at, created_at, profiles!check_ins_user_id_fkey(full_name, email), goal_progress(value, member_goals(title, unit, target_value))";
+export const CHECK_IN_SELECT = "id, user_id, week_start, energy, sleep, mood, avg_daily_steps, protein_days, water_litres, sessions_completed, body_weight_kg, wins, struggles, coach_reply, coach_replied_at, created_at, profiles!check_ins_user_id_fkey(full_name, email), goal_progress(value, member_goals(title, unit, target_value))";

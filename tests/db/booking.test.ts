@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { PLAN, asUser, cleanup, createSession, createUser, pool, rpc, session, sql } from "./helpers";
+import { CLASS, PLAN, asUser, cleanup, createSession, createUser, pool, rpc, session, sql } from "./helpers";
 
 afterAll(async () => {
   await cleanup();
@@ -7,25 +7,54 @@ afterAll(async () => {
 });
 
 describe("membership restrictions", () => {
-  // ISO weekdays: 1 Mon, 2 Tue, 3 Wed, 4 Thu, 5 Fri, 6 Sat, 7 Sun
-  const cases: Array<[string, number, boolean]> = [
-    [PLAN.three, 1, true], [PLAN.three, 2, false], [PLAN.three, 3, true], [PLAN.three, 4, false],
-    [PLAN.three, 5, true], [PLAN.three, 6, false],
-    [PLAN.four, 1, true], [PLAN.four, 2, false], [PLAN.four, 3, true], [PLAN.four, 4, false],
-    [PLAN.four, 5, true], [PLAN.four, 6, true],
-    [PLAN.unlimited, 1, true], [PLAN.unlimited, 2, true], [PLAN.unlimited, 4, true], [PLAN.unlimited, 6, true],
-    [PLAN.unlimited, 7, true],
+  // Small Group Training (kore-unlimited) books everything. Group Training
+  // (kore-four) and 3 Sessions a Week (kore-three) book everything except
+  // small group PT.
+  const cases: Array<[string, keyof typeof CLASS, number, boolean]> = [
+    [PLAN.unlimited, "large", 1, true], [PLAN.unlimited, "pt", 2, true], [PLAN.unlimited, "saturday", 6, true],
+    [PLAN.four, "large", 1, true], [PLAN.four, "pt", 2, false], [PLAN.four, "pt", 4, false], [PLAN.four, "saturday", 6, true],
+    [PLAN.three, "large", 3, true], [PLAN.three, "pt", 4, false], [PLAN.three, "saturday", 6, true],
   ];
 
-  it.each(cases)("%s on weekday %i → allowed=%s", async (plan, weekday, allowed) => {
+  it.each(cases)("%s booking %s on weekday %i → allowed=%s", async (plan, cls, weekday, allowed) => {
     const user = await createUser({ plan });
-    const s = await createSession({ weekday });
+    const s = await createSession({ weekday, classId: CLASS[cls] });
     const res = await rpc(user.id, "book_session", [s]);
     if (allowed) {
       expect(res.ok, JSON.stringify(res)).toBe(true);
     } else {
       expect(res).toMatchObject({ ok: false, error: "not_included_in_plan" });
     }
+  });
+
+  it("3 Sessions a Week allows three bookings per Monday–Sunday week", async () => {
+    await sql(`update gym_settings set booking_window_days = 28`);
+    try {
+      const user = await createUser({ plan: PLAN.three });
+      const week = await Promise.all([1, 3, 5, 6].map((weekday) => createSession({ weekday, weeksAhead: 1, sameWeek: true })));
+      const first = await rpc(user.id, "book_session", [week[0]]);
+      expect(first.ok).toBe(true);
+      expect((await rpc(user.id, "book_session", [week[1]])).ok).toBe(true);
+      expect((await rpc(user.id, "book_session", [week[2]])).ok).toBe(true);
+      expect(await rpc(user.id, "book_session", [week[3]])).toMatchObject({ ok: false, error: "weekly_limit_reached" });
+      expect(await rpc(user.id, "join_waitlist", [week[3]])).toMatchObject({ ok: false });
+
+      // The following week starts a fresh allowance.
+      const next = await createSession({ weekday: 1, weeksAhead: 2, sameWeek: true });
+      expect((await rpc(user.id, "book_session", [next])).ok).toBe(true);
+
+      // Cancelling one frees a session up again.
+      await rpc(user.id, "cancel_booking", [(first as { rows: Array<{ id: string }> }).rows[0].id]);
+      expect((await rpc(user.id, "book_session", [week[3]])).ok).toBe(true);
+    } finally {
+      await sql(`update gym_settings set booking_window_days = 14`);
+    }
+  });
+
+  it("other memberships have no weekly limit", async () => {
+    const user = await createUser({ plan: PLAN.four });
+    const week = await Promise.all([1, 2, 3, 4, 5].map((weekday) => createSession({ weekday, weeksAhead: 1, hour: "18:00", sameWeek: true })));
+    for (const s of week) expect((await rpc(user.id, "book_session", [s])).ok).toBe(true);
   });
 
   it("blocks members with no membership", async () => {
@@ -162,8 +191,8 @@ describe("waiting list", () => {
     expect(notes.map((n) => n.type)).toEqual(["waitlist_joined", "waitlist_promoted"]);
   });
 
-  it("refuses waitlist when spaces are available or plan does not include the day", async () => {
-    const s = await createSession({ weekday: 2, capacity: 5 });
+  it("refuses waitlist when spaces are available or the class isn't in the plan", async () => {
+    const s = await createSession({ weekday: 2, capacity: 5, classId: CLASS.pt });
     const u = await createUser({ plan: PLAN.unlimited });
     expect(await rpc(u.id, "join_waitlist", [s])).toMatchObject({ ok: false, error: "spaces_available" });
     const three = await createUser({ plan: PLAN.three });

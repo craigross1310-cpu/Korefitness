@@ -3,11 +3,11 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
-  title: { default: "KORE Fitness Glasgow", template: "%s · KORE Fitness" },
-  description: "Small group training in Glasgow. Book classes, manage your membership and train with KORE.",
-  applicationName: "KORE Fitness",
+  title: { default: "Kore Fitness & Nutrition · Glasgow", template: "%s · Kore Fitness & Nutrition" },
+  description: "Coached training and nutrition support in Glasgow. Book sessions, manage your membership and check in with your coach.",
+  applicationName: "Kore Fitness & Nutrition",
   appleWebApp: { capable: true, title: "KORE", statusBarStyle: "black-translucent" },
-  openGraph: { title: "KORE Fitness Glasgow", description: "Small group training in Glasgow.", images: ["/brand/og.png"] },
+  openGraph: { title: "Kore Fitness & Nutrition · Glasgow", description: "Coached training and nutrition support in Glasgow.", images: ["/brand/og.png"] },
 };
 
 export const viewport: Viewport = {

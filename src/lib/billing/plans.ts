@@ -1,5 +1,6 @@
 import "server-only";
 import { getStripe } from "./stripe";
+import { GYM_NAME } from "@/lib/brand";
 import { createServiceClient } from "@/lib/supabase/admin";
 import type { Tables } from "@/lib/database.types";
 
@@ -14,7 +15,7 @@ export async function ensurePlanPrice(plan: Plan): Promise<string> {
   let productId = plan.stripe_product_id;
   if (!productId) {
     const product = await stripe.products.create({
-      name: `KORE Fitness — ${plan.name}`,
+      name: `${GYM_NAME} — ${plan.name}`,
       description: plan.description ?? undefined,
       metadata: { plan_id: plan.id, plan_slug: plan.slug },
     });
@@ -24,7 +25,7 @@ export async function ensurePlanPrice(plan: Plan): Promise<string> {
     product: productId,
     currency: plan.currency,
     unit_amount: plan.price_pence,
-    recurring: { interval: plan.billing_interval as "month" | "year" },
+    recurring: { interval: plan.billing_interval as "week" | "month" | "year", interval_count: plan.billing_interval_count },
     metadata: { plan_id: plan.id },
   });
 

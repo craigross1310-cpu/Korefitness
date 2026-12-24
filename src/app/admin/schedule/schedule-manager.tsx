@@ -12,7 +12,7 @@ import { CapacityBar } from "@/components/ui/progress";
 import { SlotEditor } from "./slot-editor";
 import { CancelSessionDialog, ClassTypeDialog, OneOffDialog, SessionEditDialog, ReinstateButton } from "./session-dialogs";
 
-export type ClassType = { id: string; name: string; description: string | null; duration: number };
+export type ClassType = { id: string; name: string; description: string | null; duration: number; dropInPence: number | null };
 export type SlotRow = {
   id: string; classId: string; className: string; weekday: number; startTime: string; duration: number; capacity: number;
   effectiveFrom: string; effectiveUntil: string | null; isActive: boolean;

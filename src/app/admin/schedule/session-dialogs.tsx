@@ -134,7 +134,12 @@ export function ClassTypeDialog({ value, onClose }: { value: ClassType | null; o
         <FormMessage state={state} />
         <Field label="Name" htmlFor="ct_name" error={state?.fieldErrors?.name}><Input id="ct_name" name="name" defaultValue={value?.name ?? ""} required /></Field>
         <Field label="Description" htmlFor="ct_desc"><Textarea id="ct_desc" name="description" rows={2} defaultValue={value?.description ?? ""} /></Field>
-        <Field label="Default length (minutes)" htmlFor="ct_dur"><Input id="ct_dur" name="default_duration_minutes" type="number" min={5} step={5} defaultValue={value?.duration ?? 45} /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Default length (minutes)" htmlFor="ct_dur"><Input id="ct_dur" name="default_duration_minutes" type="number" min={5} step={5} defaultValue={value?.duration ?? 60} /></Field>
+          <Field label="Drop-in price (£)" htmlFor="ct_drop" hint="Shown on the website. Blank = no drop-ins." error={state?.fieldErrors?.drop_in_price}>
+            <Input id="ct_drop" name="drop_in_price" type="number" min={0} step="0.01" inputMode="decimal" defaultValue={value?.dropInPence != null ? (value.dropInPence / 100).toFixed(2) : ""} />
+          </Field>
+        </div>
         <div className="flex gap-2 pt-2">
           <Button type="button" variant="secondary" className="flex-1" onClick={onClose}>Cancel</Button>
           <SubmitButton className="flex-1" pendingLabel="Saving…">Save</SubmitButton>

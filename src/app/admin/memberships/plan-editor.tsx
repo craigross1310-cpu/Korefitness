@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { Pencil, PoundSterling } from "lucide-react";
 import type { Tables } from "@/lib/database.types";
 import { changePrice, updatePlan } from "../actions";
-import { WEEKDAYS, describeAccess, formatMoney } from "@/lib/format";
+import { WEEKDAYS, billingPeriod, describeAccess, formatMoney } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button, SubmitButton } from "@/components/ui/button";
 import { Checkbox, Field, Input, Textarea } from "@/components/ui/form";
@@ -13,8 +13,9 @@ import { Modal } from "@/components/ui/modal";
 import { ActionForm } from "@/components/ui/action-form";
 
 type Plan = Tables<"membership_plans">;
+type ClassOption = { id: string; name: string };
 
-export function PlanEditor({ plan, stats, stripeReady }: { plan: Plan; stats: { active: number; pastDue: number; cancelled: number }; stripeReady: boolean }) {
+export function PlanEditor({ plan, stats, stripeReady, classes }: { plan: Plan; stats: { active: number; pastDue: number; cancelled: number }; stripeReady: boolean; classes: ClassOption[] }) {
   const [edit, setEdit] = useState(false);
   const [price, setPrice] = useState(false);
   return (
@@ -29,8 +30,8 @@ export function PlanEditor({ plan, stats, stripeReady }: { plan: Plan; stats: { 
           {plan.is_featured && <Badge tone="dark">Featured</Badge>}
         </div>
       </div>
-      <p className="mt-4 tabular font-display text-3xl font-semibold">{formatMoney(plan.price_pence, plan.currency, { compact: true })}<span className="text-sm font-normal text-mute"> / month</span></p>
-      <p className="mt-1 text-[13px] text-mute">{describeAccess(plan)}</p>
+      <p className="mt-4 tabular font-display text-3xl font-semibold">{formatMoney(plan.price_pence, plan.currency, { compact: true })}<span className="text-sm font-normal text-mute"> / {billingPeriod(plan)}</span></p>
+      <p className="mt-1 text-[13px] text-mute">{describeAccess(plan, new Map(classes.map((c) => [c.id, c.name])))}</p>
       <ul className="mt-4 flex-1 space-y-1 text-[13px] text-graphite">
         {plan.features.map((f) => <li key={f}>· {f}</li>)}
       </ul>
@@ -43,13 +44,13 @@ export function PlanEditor({ plan, stats, stripeReady }: { plan: Plan; stats: { 
         <Button variant="secondary" size="sm" className="flex-1" onClick={() => setEdit(true)}><Pencil className="size-3.5" /> Edit details</Button>
         <Button variant="secondary" size="sm" className="flex-1" onClick={() => setPrice(true)}><PoundSterling className="size-3.5" /> Change price</Button>
       </div>
-      {edit && <EditPlanDialog plan={plan} onClose={() => setEdit(false)} />}
+      {edit && <EditPlanDialog plan={plan} classes={classes} onClose={() => setEdit(false)} />}
       {price && <PriceDialog plan={plan} subscribers={stats.active + stats.pastDue} stripeReady={stripeReady} onClose={() => setPrice(false)} />}
     </article>
   );
 }
 
-function EditPlanDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) {
+function EditPlanDialog({ plan, classes, onClose }: { plan: Plan; classes: ClassOption[]; onClose: () => void }) {
   const [state, action, pending] = useActionState(updatePlan, null);
   const [all, setAll] = useState(plan.access_all_classes);
   if (state?.ok) {
@@ -69,7 +70,21 @@ function EditPlanDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) 
         <fieldset className="space-y-3 rounded-2xl bg-paper p-4">
           <legend className="sr-only">Class access</legend>
           <p className="text-[13px] font-medium">Which classes can members on this plan book?</p>
-          <Checkbox name="access_all_classes" checked={all} onChange={(e) => setAll(e.target.checked)} label="All scheduled classes, any day" />
+          <Checkbox name="access_all_classes" checked={all} onChange={(e) => setAll(e.target.checked)} label="Every class type, any day" />
+          {!all && classes.length > 1 && (
+            <div className="space-y-2">
+              <p className="text-[12px] font-medium text-mute">Class types <span className="font-normal">(none ticked = all types)</span></p>
+              <div className="flex flex-wrap gap-2">
+                {classes.map((c) => (
+                  <label key={c.id} className="cursor-pointer">
+                    <input type="checkbox" name="class_id" value={c.id} defaultChecked={plan.allowed_class_ids.includes(c.id)} className="peer sr-only" />
+                    <span className="block rounded-full bg-white px-3.5 py-2 text-[13px] font-medium ring-1 ring-line transition peer-checked:bg-ink peer-checked:text-white peer-checked:ring-ink peer-focus-visible:outline-2">{c.name}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-[12px] font-medium text-mute">Days</p>
+            </div>
+          )}
           {!all && (
             <div className="flex flex-wrap gap-2">
               {WEEKDAYS.map((d) => (
@@ -83,9 +98,10 @@ function EditPlanDialog({ plan, onClose }: { plan: Plan; onClose: () => void }) 
           <p className="text-[12px] text-mute">Applies to bookings made from now on. Existing bookings are kept.</p>
         </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Small group PT sessions / month" htmlFor="pe_pt"><Input id="pe_pt" name="pt_sessions_per_month" type="number" min={0} defaultValue={plan.pt_sessions_per_month} /></Field>
+          <Field label="Sessions per week" htmlFor="pe_spw" hint="Blank = no limit. Counted Monday to Sunday."><Input id="pe_spw" name="sessions_per_week" type="number" min={1} max={21} defaultValue={plan.sessions_per_week ?? ""} /></Field>
           <Field label="Display order" htmlFor="pe_sort"><Input id="pe_sort" name="sort_order" type="number" defaultValue={plan.sort_order} /></Field>
         </div>
+        <p className="text-[12px] text-mute">Billed every {billingPeriod(plan)}. To change the billing period, contact your developer, as it affects existing members&apos; payments.</p>
         <div className="space-y-3">
           <Checkbox name="is_active" defaultChecked={plan.is_active} label="Open to new members" description="Untick to hide it from sign-up. Existing members keep it." />
           <Checkbox name="is_featured" defaultChecked={plan.is_featured} label="Feature this membership" description="Shown in the dark highlighted card." />
@@ -106,11 +122,11 @@ function PriceDialog({ plan, subscribers, stripeReady, onClose }: { plan: Plan; 
     return <Modal open onClose={onClose} title="Price updated"><p className="text-graphite">{state.message}</p><Button className="mt-6 w-full" onClick={onClose}>Done</Button></Modal>;
   }
   return (
-    <Modal open onClose={onClose} title={`Change ${plan.name} price`} description={`Currently ${formatMoney(plan.price_pence, plan.currency)} per month.`}>
+    <Modal open onClose={onClose} title={`Change ${plan.name} price`} description={`Currently ${formatMoney(plan.price_pence, plan.currency)} every ${billingPeriod(plan)}.`}>
       <ActionForm action={action} pending={pending} className="space-y-4">
         <input type="hidden" name="plan_id" value={plan.id} />
         <FormMessage state={state} />
-        <Field label="New monthly price (£)" htmlFor="pr_price" error={state?.fieldErrors?.price}>
+        <Field label={`New price per ${billingPeriod(plan)} (£)`} htmlFor="pr_price" error={state?.fieldErrors?.price}>
           <Input id="pr_price" name="price" type="number" min={1} step="0.01" inputMode="decimal" defaultValue={(plan.price_pence / 100).toFixed(2)} required />
         </Field>
         <Notice tone="info">New members pay the new price straight away. <strong>Existing members keep their current price</strong> unless you choose otherwise below.</Notice>

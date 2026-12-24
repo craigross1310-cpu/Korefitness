@@ -54,7 +54,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
     bookingWindowDays: settings?.booking_window_days ?? 14,
   });
   const available = sessions
-    .filter((s) => s.status === "scheduled" && s.bookable && !s.myBookingId && s.included && new Date(s.startsAt) > new Date())
+    .filter((s) => s.status === "scheduled" && s.bookable && !s.myBookingId && s.included && !s.weekFull && new Date(s.startsAt) > new Date())
     .slice(0, 3);
   const next = upcoming[0];
   const thisWeekKeys = new Set(Array.from({ length: 7 }, (_, i) => addDaysKey(today, i)));
@@ -239,7 +239,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                     {membership.current_period_end && (
                       <div className="flex justify-between gap-3">
                         <dt className="text-mute">{membership.cancel_at_period_end ? "Ends" : "Renews"}</dt>
-                        <dd className="font-medium">{formatDate(membership.current_period_end)}</dd>
+                        <dd className="font-medium">{formatDate(membership.cancel_at_period_end ? membership.cancel_at ?? membership.current_period_end : membership.current_period_end)}</dd>
                       </div>
                     )}
                     <div className="flex justify-between gap-3"><dt className="text-mute">Status</dt><dd><MembershipStatusBadge membership={membership} /></dd></div>
@@ -247,7 +247,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <p className="text-sm text-mute">Unlimited classes, four days or three days a week — find the plan that fits your training.</p>
+                  <p className="text-sm text-mute">Every session, group training or any 3 sessions a week. Find the membership that fits your training.</p>
                   <ButtonLink href="/membership" className="w-full"><Sparkles className="size-4" /> Explore memberships</ButtonLink>
                 </div>
               )}

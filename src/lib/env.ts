@@ -12,7 +12,7 @@ export function serverEnv() {
     stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? "",
     stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? "",
     resendApiKey: process.env.RESEND_API_KEY ?? "",
-    emailFrom: process.env.EMAIL_FROM ?? "KORE Fitness <onboarding@resend.dev>",
+    emailFrom: process.env.EMAIL_FROM ?? "Kore Fitness & Nutrition <onboarding@resend.dev>",
     emailReplyTo: process.env.EMAIL_REPLY_TO ?? "",
     cronSecret: process.env.CRON_SECRET ?? "",
   };

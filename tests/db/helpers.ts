@@ -12,6 +12,13 @@ export const PLAN = {
   three: "kore-three",
 } as const;
 
+/** Class types (see the Kore set-up migration). */
+export const CLASS = {
+  large: "00000000-0000-4000-8000-000000000001",
+  pt: "00000000-0000-4000-8000-000000000002",
+  saturday: "00000000-0000-4000-8000-000000000003",
+} as const;
+
 const created: string[] = [];
 const createdSessions: string[] = [];
 
@@ -82,21 +89,28 @@ export async function createUser(opts: { name?: string; plan?: string | null; ad
   return { id, email };
 }
 
-/** A one-off session on the next given ISO weekday (1-7), N weeks ahead. */
-export async function createSession(opts: { weekday: number; capacity?: number; weeksAhead?: number; hour?: string }) {
+/**
+ * A one-off session on the next given ISO weekday (1-7), N weeks ahead. With
+ * `sameWeek`, the day is taken from the Monday–Sunday week N weeks after this
+ * one instead, so several sessions land in one calendar week.
+ */
+export async function createSession(opts: { weekday: number; capacity?: number; weeksAhead?: number; hour?: string; classId?: string; sameWeek?: boolean }) {
   const rows = await sql<{ id: string }>(
     `with d as (
-       select ((now() at time zone 'Europe/London')::date
-               + ((($1::int - extract(isodow from (now() at time zone 'Europe/London'))::int + 7) % 7) + 7 * $3::int)) as day
+       select case when $6::boolean
+                then public.london_week_start() + 7 * $3::int + ($1::int - 1)
+                else ((now() at time zone 'Europe/London')::date
+                      + ((($1::int - extract(isodow from (now() at time zone 'Europe/London'))::int + 7) % 7) + 7 * $3::int))
+              end as day
      )
      insert into class_sessions (class_id, session_date, starts_at, ends_at, capacity, is_one_off, title)
-     select '00000000-0000-4000-8000-000000000001', d.day,
+     select $5::uuid, d.day,
             (d.day + $4::time) at time zone 'Europe/London',
             (d.day + $4::time + interval '45 minutes') at time zone 'Europe/London',
             $2, true, 'Test session'
        from d
      returning id`,
-    [opts.weekday, opts.capacity ?? 16, opts.weeksAhead ?? 1, opts.hour ?? "12:00"],
+    [opts.weekday, opts.capacity ?? 16, opts.weeksAhead ?? 1, opts.hour ?? "12:00", opts.classId ?? CLASS.large, opts.sameWeek ?? false],
   );
   createdSessions.push(rows[0].id);
   return rows[0].id;

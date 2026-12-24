@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "KORE Fitness Glasgow",
+    name: "Kore Fitness & Nutrition",
     short_name: "KORE",
     description: "Book classes and manage your KORE membership.",
     start_url: "/dashboard",

@@ -18,7 +18,7 @@ const DETAIL: Record<Tier, { headline: string; groups: { title: string; items: s
   pro: {
     headline: "Keeps members motivated between classes — and gives coaching a home.",
     groups: [
-      { title: "Everything in Minimum, plus", items: ["Member goals with progress bars", "Weekly check-in: energy, sleep, mood, weight", "Goal progress logged each week", "Coach replies by email", "Goal-achieved celebrations", "Owner check-in inbox", "Goals & check-ins on each member"] },
+      { title: "Everything in Minimum, plus", items: ["Member goals with progress bars", "Weekly check-in: steps, protein, water, sessions, weight", "Goal progress logged each week", "Coach replies by email", "Goal-achieved celebrations", "Owner check-in inbox", "Goals & check-ins on each member"] },
     ],
   },
   premium: {

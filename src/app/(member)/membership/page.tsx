@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { ExternalLink, ReceiptText, ShieldCheck } from "lucide-react";
 import { requireProfile } from "@/lib/auth";
 import { getMembership, getMyPayments, membershipAccess } from "@/lib/data/member";
-import { getActivePlans } from "@/lib/data/public";
+import { classNameMap, getActivePlans, getClassTypes, getGymSettings } from "@/lib/data/public";
+import { noticeEndDate, noticeLabel } from "@/lib/billing/notice";
 import { isStripeConfigured } from "@/lib/env";
-import { describeAccess, formatDate, formatMoney } from "@/lib/format";
+import { billingAdverb, billingPeriod, describeAccess, formatDate, formatMoney } from "@/lib/format";
 import { openBillingPortal, startCheckout } from "../actions";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -21,14 +22,18 @@ export const metadata: Metadata = { title: "Membership" };
 const ERRORS: Record<string, string> = {
   already_member: "You already have a membership. Use “Switch” below to change plan.",
   plan_unavailable: "That membership isn't currently available.",
-  payments_unavailable: "Online payments aren't switched on yet. Please contact KORE to join.",
+  payments_unavailable: "Online payments aren't switched on yet. Please contact the gym to join.",
   no_billing_account: "There's no card billing account linked to your membership yet.",
 };
 
 export default async function MembershipPage({ searchParams }: PageProps<"/membership">) {
   const sp = await searchParams;
   const profile = await requireProfile("/membership");
-  const [membership, plans, payments] = await Promise.all([getMembership(profile.id), getActivePlans(), getMyPayments(profile.id)]);
+  const [membership, plans, payments, settings, types] = await Promise.all([getMembership(profile.id), getActivePlans(), getMyPayments(profile.id), getGymSettings(), getClassTypes()]);
+  const classNames = classNameMap(types);
+  const noticeDays = settings?.cancellation_notice_days ?? 0;
+  const notice = noticeLabel(noticeDays);
+  const period = plans[0] ? billingAdverb(plans[0]) : "monthly";
   const access = membershipAccess(profile.status, membership);
   const live = membership && ["active", "trialing", "past_due", "unpaid", "incomplete"].includes(membership.status);
   const isStripe = membership?.provider === "stripe" && Boolean(membership.stripe_subscription_id);
@@ -41,7 +46,7 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
       <PageHeader
         eyebrow="Membership"
         title={live ? "Your membership" : "Choose your membership"}
-        description={live ? "Manage your plan, billing and payments." : "Monthly rolling memberships. Secure card payments, cancel any time."}
+        description={live ? "Manage your plan, billing and payments." : `Rolling memberships, billed ${period}. Secure card payments${notice ? ` · ${notice} to cancel` : ", cancel any time"}.`}
       />
 
       {error && <Notice tone="warn">{error}</Notice>}
@@ -56,12 +61,12 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
                 <MembershipStatusBadge membership={membership} />
               </div>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
-                <div><dt className="text-mute">Price</dt><dd className="tabular mt-0.5 font-semibold">{formatMoney(membership.price_pence ?? membership.plan.price_pence, membership.plan.currency)}/mo</dd></div>
+                <div><dt className="text-mute">Price</dt><dd className="tabular mt-0.5 font-semibold">{formatMoney(membership.price_pence ?? membership.plan.price_pence, membership.plan.currency)} / {billingPeriod(membership.plan)}</dd></div>
                 <div><dt className="text-mute">Member since</dt><dd className="mt-0.5 font-semibold">{formatDate(membership.started_at)}</dd></div>
                 {membership.current_period_end && (
-                  <div><dt className="text-mute">{membership.cancel_at_period_end ? "Ends on" : "Next payment"}</dt><dd className="mt-0.5 font-semibold">{formatDate(membership.current_period_end)}</dd></div>
+                  <div><dt className="text-mute">{membership.cancel_at_period_end ? "Ends on" : "Next payment"}</dt><dd className="mt-0.5 font-semibold">{formatDate(membership.cancel_at_period_end ? membership.cancel_at ?? membership.current_period_end : membership.current_period_end)}</dd></div>
                 )}
-                <div className="col-span-2 sm:col-span-3"><dt className="text-mute">Includes</dt><dd className="mt-0.5 font-semibold">{describeAccess(membership.plan)}{membership.plan.pt_sessions_per_month > 0 && ` + ${membership.plan.pt_sessions_per_month} small group PT sessions / month`}</dd></div>
+                <div className="col-span-2 sm:col-span-3"><dt className="text-mute">Includes</dt><dd className="mt-0.5 font-semibold">{describeAccess(membership.plan, classNames)}{membership.plan.pt_sessions_per_month > 0 && ` + ${membership.plan.pt_sessions_per_month} small group PT sessions / month`}</dd></div>
               </dl>
 
               {access.state === "payment_issue" && (
@@ -71,11 +76,11 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
               )}
               {membership.cancel_at_period_end && membership.current_period_end && (
                 <Notice tone="warn" title="Your membership is set to end">
-                  You can keep booking until {formatDate(membership.current_period_end)}. Changed your mind? Resume below.
+                  You can keep booking until {formatDate(membership.cancel_at ?? membership.current_period_end)}. Changed your mind? Resume below.
                 </Notice>
               )}
               {!isStripe && (
-                <Notice tone="info">This membership is managed directly by KORE. Get in touch for any changes.</Notice>
+                <Notice tone="info">This membership is managed directly by the gym. Get in touch for any changes.</Notice>
               )}
             </CardBody>
             {isStripe && <div className="flex flex-col justify-center gap-3 border-t border-line bg-paper/70 p-6 md:border-l md:border-t-0 sm:p-7">
@@ -86,8 +91,8 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
                   </SubmitButton>
                 </form>
               )}
-              {isStripe && stripeReady && (membership.cancel_at_period_end ? <ResumeMembershipButton /> : <CancelMembershipButton endsOn={membership.current_period_end} />)}
-              <p className="flex items-center gap-2 text-[12px] text-mute"><ShieldCheck className="size-4 shrink-0" /> Payments are processed securely by Stripe. KORE never stores your card details.</p>
+              {isStripe && stripeReady && (membership.cancel_at_period_end ? <ResumeMembershipButton /> : <CancelMembershipButton endsOn={noticeEndDate(membership.current_period_end, noticeDays, { unit: membership.plan.billing_interval, count: membership.plan.billing_interval_count })?.toISOString() ?? null} notice={notice} />)}
+              <p className="flex items-center gap-2 text-[12px] text-mute"><ShieldCheck className="size-4 shrink-0" /> Payments are processed securely by Stripe. We never store your card details.</p>
             </div>}
           </div>
         </Card>
@@ -100,7 +105,7 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
             const isCurrent = live && membership?.plan_id === plan.id;
             let cta: React.ReactNode;
             if (isCurrent) cta = <p className="text-center text-[13px] opacity-60">Your current plan</p>;
-            else if (live && isStripe && stripeReady) cta = <ChangePlanButton plan={{ slug: plan.slug, name: plan.name, price: formatMoney(plan.price_pence, plan.currency, { compact: true }) }} featured={plan.is_featured} upgrade={plan.price_pence > (membership?.price_pence ?? membership?.plan.price_pence ?? 0)} />;
+            else if (live && isStripe && stripeReady) cta = <ChangePlanButton plan={{ slug: plan.slug, name: plan.name, price: `${formatMoney(plan.price_pence, plan.currency, { compact: true })} / ${billingPeriod(plan)}` }} featured={plan.is_featured} upgrade={plan.price_pence > (membership?.price_pence ?? membership?.plan.price_pence ?? 0)} />;
             else if (live) cta = null;
             else
               cta = (
@@ -111,10 +116,10 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
                   </SubmitButton>
                 </form>
               );
-            return <PlanCard key={plan.id} plan={plan} cta={cta} current={Boolean(isCurrent)} highlight={!live && chosen === plan.slug} />;
+            return <PlanCard key={plan.id} plan={plan} classNames={classNames} cta={cta} current={Boolean(isCurrent)} highlight={!live && chosen === plan.slug} />;
           })}
         </div>
-        {!stripeReady && !live && <Notice tone="info">Online sign-up opens soon. In the meantime, contact KORE to join.</Notice>}
+        {!stripeReady && !live && <Notice tone="info">Online sign-up opens soon. In the meantime, contact the gym to join.</Notice>}
       </section>
 
       <Card>

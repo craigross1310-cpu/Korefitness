@@ -10,7 +10,7 @@ import type Stripe from "stripe";
 import { randomUUID } from "node:crypto";
 import type { Database } from "@/lib/database.types";
 import { handleStripeEvent } from "@/lib/billing/webhook";
-import { cleanup, createSession, createUser, rpc, sql } from "./helpers";
+import { CLASS, cleanup, createSession, createUser, rpc, sql } from "./helpers";
 
 try { process.loadEnvFile(".env.local"); } catch {}
 
@@ -162,8 +162,8 @@ describe("Stripe webhooks", () => {
     expect((await rpc(member.id, "book_session", [friday])).ok).toBe(true);
   });
 
-  it("upgrading to Unlimited unlocks Tuesday and Thursday classes", async () => {
-    const tuesday = await createSession({ weekday: 2, weeksAhead: 1 });
+  it("upgrading to Small Group Training unlocks small group PT", async () => {
+    const tuesday = await createSession({ weekday: 2, weeksAhead: 1, classId: CLASS.pt });
     const before = await rpc(member.id, "book_session", [tuesday]);
     expect(!before.ok && before.error).toContain("not_included_in_plan");
 

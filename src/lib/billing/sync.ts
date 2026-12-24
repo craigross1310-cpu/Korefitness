@@ -65,6 +65,7 @@ export async function syncSubscription(db: Db, sub: Stripe.Subscription) {
     current_period_start: toIso(item?.current_period_start),
     current_period_end: toIso(item?.current_period_end),
     cancel_at_period_end: Boolean(sub.cancel_at_period_end || sub.cancel_at),
+    cancel_at: toIso(sub.cancel_at) ?? (sub.cancel_at_period_end ? toIso(item?.current_period_end) : null),
     canceled_at: toIso(sub.canceled_at),
     ended_at: toIso(sub.ended_at),
     started_at: toIso(sub.start_date) ?? new Date().toISOString(),

@@ -1,6 +1,8 @@
-# KORE Fitness — membership & class booking
+# Kore Fitness & Nutrition — website, membership & class booking
 
-A members' app and owner dashboard for KORE Fitness Glasgow. Members join, pay monthly, and book classes from their phone. The owner manages the timetable, members, memberships, and payments.
+The public website, members' app and owner dashboard for Kore Fitness & Nutrition, Glasgow. Members join, pay every 4 weeks, and book sessions from their phone. The owner manages the timetable, members, memberships, payments and check-ins.
+
+Public pages: Home, Memberships & pricing (with drop-ins), Timetable, About (with coaches), FAQs and Contact. FAQ answers are built from the live settings, so they always match the real rules.
 
 **Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · Supabase (Postgres, Auth, Row Level Security) · Stripe Billing · Resend (email) · Vercel
 
@@ -51,15 +53,16 @@ Features outside the package are hidden from navigation and their pages return 4
 - **Settings:** contact details (email, phone, WhatsApp, Instagram, address, Google Maps), booking rules, email queue, and connection status. **Contact fields start empty.** Anything left blank is hidden on the site.
 
 ### Booking rules enforced in the database
-- **Capacity:** 16 Mon–Fri, 30 Saturday by default; editable per slot or per class.
+- **Capacity:** Large Group 16, Small Group PT 8, Saturday Conditioning 30; editable per slot or per class.
 - **No overbooking.** Each booking locks its class row, so simultaneous requests can never take the same last space; this is tested with 20 concurrent requests. No double bookings either.
-- **Plan restrictions:**
-  - KORE Unlimited: all classes.
-  - KORE Four: Mon, Wed, Fri, Sat.
-  - KORE Three: Mon, Wed, Fri.
+- **Plan restrictions** (each membership can be limited by class type, weekday and sessions per week):
+  - Small Group Training (£125 / 4 weeks): every session, including small group PT.
+  - Group Training (£100 / 4 weeks): every session except small group PT.
+  - 3 Sessions a Week (£80 / 4 weeks): any 3 sessions per Monday–Sunday week, excluding small group PT.
 - **Payment failures:** a member with a failed payment, or with no active or suspended membership, can't book.
 - **Cancelling releases the space.** The first eligible person on the waiting list is booked automatically. Within 2 hours of the class (configurable), everyone waiting is emailed instead.
-- **Booking window and cut-off:** booking opens 14 days ahead; there's an optional online cancellation cut-off.
+- **Booking window and cut-off:** booking opens 14 days ahead; online cancellation closes 12 hours before.
+- **Notice period:** a cancelled membership runs until the first billing date at least one month away (`cancellation_notice_days`), then stops.
 
 ### Notifications
 Every change that matters to a member queues a notification in the database:
@@ -114,14 +117,14 @@ npm test            # unit tests: London time & DST, labels, error copy, email t
 npm run test:db     # database tests against local Supabase (needs `npm run db:start`)
 ```
 
-The database tests (69) cover:
-- every plan × weekday combination, missing memberships, payment problems, and suspended accounts;
+The database tests (66) cover:
+- each membership × class type, the weekly session allowance, missing memberships, payment problems, and suspended accounts;
 - the booking window, capacity, and releasing a space on cancellation;
 - 20 people racing for the last space (exactly one succeeds), and double-clicks;
 - cancellation cut-offs, waiting-list order and auto-promotion, and notifications;
 - RLS isolation between members and anonymous access;
 - every timetable change: moving a time keeps bookings and notifies; changing the day, future-dated changes, capacity increases filling from the waiting list, pausing, cancelling or reinstating, one-offs, and deletion;
-- goals (privacy, the six-goal limit), weekly check-ins (progress, auto-achieved goals, locking once the coach replies) and churn scoring, with owner-only analytics;
+- goals (privacy, the six-goal limit), weekly check-ins (steps, protein, water, sessions, goal progress, locking once the coach replies, Sunday reminders), 4-weekly revenue maths and churn scoring, with owner-only analytics;
 - Stripe webhooks: checkout, first payment, a failed payment blocking booking, recovery, upgrades, out-of-order events, duplicate deliveries, renewal reminders, and cancellation.
 
 ---
@@ -130,12 +133,13 @@ The database tests (69) cover:
 
 ### 1. Supabase
 1. Create a project at supabase.com (region: London `eu-west-2`).
-2. Apply the database:
+2. Apply the database, either with the CLI:
    ```bash
    npx supabase link --project-ref YOUR-PROJECT-REF
    npx supabase db push
    ```
-   This creates the tables, functions, security policies, the three memberships, and the 13 weekly class slots.
+   or by pasting `supabase/production/kore-production-setup.sql` into the SQL Editor and running it once.
+   This creates the tables, functions and security policies, plus Kore's real set-up: gym details, opening hours, the three memberships, three class types with drop-in prices, and the 14 weekly sessions.
 3. **Authentication → URL Configuration.**
    - Set **Site URL** to your domain, e.g. `https://kore.example.com`.
    - Add `https://kore.example.com/**` to Redirect URLs.
@@ -187,7 +191,7 @@ Then open `/admin` and go to **Settings** to add the gym's contact details and a
 
 ### Demo sites (sample data, one Supabase project for all three packages)
 1. Create a **separate** Supabase project for demos (never use the live one).
-2. In its SQL Editor, paste all of `supabase/demo/kore-demo-setup.sql` and run it once. It sets up the database and loads the sample gym. Rebuild that file with `scripts/build-demo-sql.sh` after changing a migration or `supabase/demo/seed.sql`.
+2. In its SQL Editor, paste all of `supabase/demo/kore-demo-setup.sql` and run it once. It sets up the database and loads the sample gym. Rebuild that file with `scripts/build-demo-sql.sh` after changing a migration or `supabase/demo/seed.sql`. An existing demo project is brought up to date with `supabase/demo/kore-demo-upgrade.sql`.
 3. Under Authentication → URL Configuration, add each demo's address to Redirect URLs.
 4. Create one Vercel project per package from this repository, each with the Supabase variables plus `KORE_TIER`, `DEMO_MODE=1`, `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET` and the three `DEMO_URL_*` addresses.
 
@@ -211,6 +215,8 @@ scripts/              demo seed, make-admin
 ```
 
 ## Defaults you can change in the dashboard
-- **Membership names:** KORE Unlimited (£125), KORE Four (£100), KORE Three (£80). Edit them under *Memberships*.
-- **Class length:** 45 minutes on weekdays, 60 minutes on Saturday. Edit it under *Schedule*.
-- **Booking rules:** members can book 14 days ahead. They can cancel online up to the start, and the waiting list auto-books up to 2 hours before the class. Edit these under *Settings*.
+- **Memberships:** names, what's included, class types, days and sessions per week under *Memberships* (prices need a confirmation, and existing members keep their price unless the owner chooses otherwise).
+- **Class types and drop-in prices:** under *Schedule*. Every session is 60 minutes.
+- **Booking rules:** book 14 days ahead, cancel online until 12 hours before, waiting list auto-books until 2 hours before, one month's notice to leave. Edit these under *Settings*.
+- **Gym details:** name, about text, email, WhatsApp, address, opening hours and Instagram under *Settings*.
+- **Check-ins:** members are reminded on Sunday at 4pm (`/api/cron/check-in-reminders`) to log steps, protein days, water, sessions completed and goal progress.

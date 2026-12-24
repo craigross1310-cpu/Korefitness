@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/database.types";
-import { addDaysKey, londonDateKey, londonIsoWeekday } from "@/lib/format";
+import { addDaysKey, londonDateKey, londonIsoWeekday, weekStartOfKey } from "@/lib/format";
 
 export type Subscription = Tables<"subscriptions">;
 export type PlanRow = Tables<"membership_plans">;
@@ -28,18 +28,29 @@ export const getMembership = cache(async (userId: string): Promise<MembershipInf
 
 export type AccessState = "ok" | "not_included" | "no_membership" | "payment_issue" | "suspended";
 
-export function membershipAccess(
-  profileStatus: string,
-  membership: MembershipInfo | null,
-): { canBook: boolean; state: AccessState; days: number[] | "all" } {
-  if (profileStatus === "suspended") return { canBook: false, state: "suspended", days: [] };
-  if (!membership) return { canBook: false, state: "no_membership", days: [] };
-  if ((ATTENTION as readonly string[]).includes(membership.status)) return { canBook: false, state: "payment_issue", days: [] };
-  if (!(LIVE as readonly string[]).includes(membership.status)) return { canBook: false, state: "no_membership", days: [] };
+export type MembershipAccess = {
+  canBook: boolean;
+  state: AccessState;
+  days: number[] | "all";
+  /** Class types the plan covers; null means every class type. */
+  classIds: string[] | null;
+  /** Most sessions per Monday–Sunday week; null means no limit. */
+  perWeek: number | null;
+};
+
+export function membershipAccess(profileStatus: string, membership: MembershipInfo | null): MembershipAccess {
+  const none = { days: [] as number[], classIds: null, perWeek: null };
+  if (profileStatus === "suspended") return { canBook: false, state: "suspended", ...none };
+  if (!membership) return { canBook: false, state: "no_membership", ...none };
+  if ((ATTENTION as readonly string[]).includes(membership.status)) return { canBook: false, state: "payment_issue", ...none };
+  if (!(LIVE as readonly string[]).includes(membership.status)) return { canBook: false, state: "no_membership", ...none };
+  const p = membership.plan;
   return {
     canBook: true,
     state: "ok",
-    days: membership.plan.access_all_classes ? "all" : membership.plan.allowed_weekdays,
+    days: p.access_all_classes ? "all" : p.allowed_weekdays,
+    classIds: p.access_all_classes || !p.allowed_class_ids?.length ? null : p.allowed_class_ids,
+    perWeek: p.sessions_per_week ?? null,
   };
 }
 
@@ -60,6 +71,8 @@ export type TimetableSession = {
   myBookingId: string | null;
   myWaitlistPosition: number | null;
   included: boolean;
+  /** The member has used their weekly allowance for this session's week. */
+  weekFull: boolean;
   bookable: boolean; // within the booking window and not started
 };
 
@@ -68,7 +81,7 @@ export async function getTimetable(opts: {
   userId: string | null;
   fromKey: string;
   toKey: string;
-  access: ReturnType<typeof membershipAccess> | null;
+  access: MembershipAccess | null;
   bookingWindowDays: number;
 }): Promise<TimetableSession[]> {
   const supabase = await createClient();
@@ -93,12 +106,34 @@ export async function getTimetable(opts: {
     positions = new Map((w ?? []).map((r) => [r.session_id, r.waitlist_position]));
   }
 
+  // Weekly allowance: count this member's sessions per London Mon–Sun week.
+  const perWeek = new Map<string, number>();
+  if (opts.userId && opts.access?.perWeek) {
+    const { data: mine } = await supabase
+      .from("bookings")
+      .select("class_sessions!inner(session_date, status)")
+      .eq("user_id", opts.userId)
+      .in("status", ["confirmed", "attended", "no_show"])
+      .gte("class_sessions.session_date", weekStartOfKey(opts.fromKey))
+      .lte("class_sessions.session_date", addDaysKey(weekStartOfKey(opts.toKey), 6));
+    for (const r of mine ?? []) {
+      const cs = r.class_sessions as unknown as { session_date: string; status: string };
+      if (cs.status !== "scheduled") continue;
+      const wk = weekStartOfKey(cs.session_date);
+      perWeek.set(wk, (perWeek.get(wk) ?? 0) + 1);
+    }
+  }
+
   const now = Date.now();
   const lastBookable = addDaysKey(londonDateKey(), opts.bookingWindowDays);
   return (sessions ?? []).map((s) => {
     const weekday = londonIsoWeekday(s.starts_at);
     const days = opts.access?.days ?? [];
-    const included = days === "all" || (Array.isArray(days) && days.includes(weekday));
+    const classIds = opts.access?.classIds ?? null;
+    const included = (days === "all" || (Array.isArray(days) && days.includes(weekday)))
+      && (!classIds || (s.class_id !== null && classIds.includes(s.class_id)));
+    const limit = opts.access?.perWeek ?? null;
+    const weekFull = limit !== null && (perWeek.get(weekStartOfKey(s.session_date)) ?? 0) >= limit;
     return {
       id: s.id,
       name: s.title ?? (s.classes as { name: string } | null)?.name ?? "Class",
@@ -116,6 +151,7 @@ export async function getTimetable(opts: {
       myBookingId: bookings.get(s.id) ?? null,
       myWaitlistPosition: positions.get(s.id) ?? null,
       included,
+      weekFull,
       bookable: new Date(s.starts_at).getTime() > now && s.session_date <= lastBookable,
     };
   });

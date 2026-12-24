@@ -11,6 +11,8 @@ import { fail, ok, type ActionState } from "@/lib/action-state";
 import { dispatchNotifications } from "@/lib/notifications/dispatch";
 import { env, isStripeConfigured } from "@/lib/env";
 import { getMembership } from "@/lib/data/member";
+import { getGymSettings } from "@/lib/data/public";
+import { formatDate } from "@/lib/format";
 import { getFeatures } from "@/lib/tier";
 
 function afterChange() {
@@ -210,12 +212,23 @@ export async function changePlan(_: ActionState, form: FormData): Promise<Action
 export async function cancelMembership(_: ActionState, _form: FormData): Promise<ActionState> {
   try {
     const { sub } = await currentStripeSubscription();
-    if (!sub) return fail("Please contact KORE to cancel this membership.");
+    if (!sub) return fail("Please contact the gym to cancel this membership.");
     const { getStripe } = await import("@/lib/billing/stripe");
-    await getStripe().subscriptions.update(sub.id, { cancel_at_period_end: true });
+    const { noticeEndDate } = await import("@/lib/billing/notice");
+    const settings = await getGymSettings();
+    const item = sub.items.data[0];
+    const periodEnd = item?.current_period_end ? new Date(item.current_period_end * 1000) : null;
+    const recurring = item?.price?.recurring;
+    const endsOn = noticeEndDate(periodEnd, settings?.cancellation_notice_days ?? 0, { unit: recurring?.interval ?? "month", count: recurring?.interval_count ?? 1 });
+    if (!endsOn || !periodEnd || endsOn.getTime() === periodEnd.getTime()) {
+      await getStripe().subscriptions.update(sub.id, { cancel_at_period_end: true });
+    } else {
+      // Notice period: keep billing until the first renewal date far enough away.
+      await getStripe().subscriptions.update(sub.id, { cancel_at: Math.floor(endsOn.getTime() / 1000), proration_behavior: "none" });
+    }
     await syncNow(sub.id);
     afterChange();
-    return ok("Your membership will end at the end of this billing period.");
+    return ok(endsOn ? `Your membership will end on ${formatDate(endsOn)}.` : "Your membership will end at the end of this billing period.");
   } catch (e) {
     unstable_rethrow(e);
     console.error(e);
@@ -226,9 +239,9 @@ export async function cancelMembership(_: ActionState, _form: FormData): Promise
 export async function resumeMembership(_: ActionState, _form: FormData): Promise<ActionState> {
   try {
     const { sub } = await currentStripeSubscription();
-    if (!sub) return fail("Please contact KORE about this membership.");
+    if (!sub) return fail("Please contact the gym about this membership.");
     const { getStripe } = await import("@/lib/billing/stripe");
-    await getStripe().subscriptions.update(sub.id, { cancel_at_period_end: false });
+    await getStripe().subscriptions.update(sub.id, sub.cancel_at && !sub.cancel_at_period_end ? { cancel_at: "" } : { cancel_at_period_end: false });
     await syncNow(sub.id);
     afterChange();
     return ok("Welcome back — your membership will continue as normal.");
@@ -258,7 +271,7 @@ const num = (v: FormDataEntryValue | null) => {
 
 const goalSchema = z.object({
   title: z.string().trim().min(2, "Give your goal a short name").max(120),
-  category: z.enum(["strength", "fitness", "body", "habit", "other"]),
+  category: z.enum(["strength", "fitness", "habit", "mobility", "body", "other"]),
   unit: z.string().trim().max(20),
   target_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal("")),
 });
@@ -302,11 +315,18 @@ export async function setGoalStatus(goalId: string, status: "active" | "achieved
 export async function submitCheckIn(_: ActionState, form: FormData): Promise<ActionState> {
   await requireProfile();
   if (!getFeatures().goals) return fail("Check-ins aren't part of this package.");
-  const rating = (k: string) => Number(form.get(k));
-  const [energy, sleep, mood] = [rating("energy"), rating("sleep"), rating("mood")];
-  if (![energy, sleep, mood].every((n) => Number.isInteger(n) && n >= 1 && n <= 5)) {
-    return fail("Pick a score for energy, sleep and mood.");
-  }
+  const whole = (k: string, min: number, max: number) => {
+    const n = num(form.get(k));
+    return n !== null && Number.isInteger(n) && n >= min && n <= max ? n : null;
+  };
+  const steps = whole("steps", 0, 100000);
+  const proteinDays = whole("protein_days", 0, 7);
+  const sessions = whole("sessions", 0, 30);
+  const water = num(form.get("water_litres"));
+  if (steps === null) return fail("Enter your average daily steps (a whole number).", { steps: "Required" });
+  if (proteinDays === null) return fail("Choose how many days you hit your protein target.", { protein_days: "Required" });
+  if (water === null || Number.isNaN(water) || water < 0 || water > 10) return fail("Enter your average water per day in litres (0–10).", { water_litres: "Required" });
+  if (sessions === null) return fail("Enter how many sessions you completed this week.", { sessions: "Required" });
   const weight = num(form.get("body_weight"));
   if (Number.isNaN(weight) || (weight !== null && (weight < 30 || weight > 300))) return fail("Enter your weight in kg, or leave it blank.");
   const progress: { goal_id: string; value: number }[] = [];
@@ -318,9 +338,10 @@ export async function submitCheckIn(_: ActionState, form: FormData): Promise<Act
   }
   const supabase = await createClient();
   const { error } = await supabase.rpc("submit_check_in", {
-    p_energy: energy,
-    p_sleep: sleep,
-    p_mood: mood,
+    p_steps: steps,
+    p_protein_days: proteinDays,
+    p_water_litres: water,
+    p_sessions: sessions,
     p_body_weight: weight as number,
     p_wins: String(form.get("wins") ?? ""),
     p_struggles: String(form.get("struggles") ?? ""),

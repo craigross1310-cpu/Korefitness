@@ -34,7 +34,7 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           <KoreLogo className="h-6" />
         </Link>
         <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center animate-fade-up">{children}</div>
-        <p className="mt-10 text-center text-xs text-ash">© KORE Fitness Glasgow</p>
+        <p className="mt-10 text-center text-xs text-ash">© Kore Fitness &amp; Nutrition, Glasgow</p>
       </main>
     </div>
   );

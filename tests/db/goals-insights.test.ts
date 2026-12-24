@@ -69,7 +69,7 @@ describe("weekly check-ins", () => {
     const liftId = lift.rows[0].save_goal;
     const weightId = weight.rows[0].save_goal;
 
-    const res = await rpc(a.id, "submit_check_in", [4, 3, 5, 79.6, "Good week", null,
+    const res = await rpc(a.id, "submit_check_in", [8200, 5, 2.5, 3, 79.6, "Good week", null,
       JSON.stringify([{ goal_id: liftId, value: 85 }, { goal_id: weightId, value: 79.6 }])]);
     expect(res.ok, JSON.stringify(res)).toBe(true);
 
@@ -85,23 +85,37 @@ describe("weekly check-ins", () => {
 
   it("resubmitting in the same week updates the one check-in", async () => {
     const a = await createUser({ plan: PLAN.four });
-    await rpc(a.id, "submit_check_in", [2, 2, 2, null, "First", null, "[]"]);
-    await rpc(a.id, "submit_check_in", [5, 4, 4, null, "Second", null, "[]"]);
-    const rows = await sql<{ energy: number; wins: string }>(`select energy, wins from check_ins where user_id = $1`, [a.id]);
-    expect(rows).toEqual([{ energy: 5, wins: "Second" }]);
+    await rpc(a.id, "submit_check_in", [4000, 2, 1.5, 1, null, "First", null, "[]"]);
+    await rpc(a.id, "submit_check_in", [9000, 6, 2.5, 3, null, "Second", null, "[]"]);
+    const rows = await sql<{ avg_daily_steps: number; protein_days: number; water_litres: string; sessions_completed: number; wins: string }>(
+      `select avg_daily_steps, protein_days, water_litres, sessions_completed, wins from check_ins where user_id = $1`, [a.id]);
+    expect(rows).toEqual([{ avg_daily_steps: 9000, protein_days: 6, water_litres: "2.5", sessions_completed: 3, wins: "Second" }]);
   });
 
-  it("rejects ratings outside 1–5", async () => {
+  it("rejects missing or impossible numbers", async () => {
     const a = await createUser({ plan: PLAN.four });
-    expect(await rpc(a.id, "submit_check_in", [6, 3, 3, null, null, null, "[]"]))
-      .toMatchObject({ ok: false, error: "invalid_check_in" });
+    for (const bad of [[8000, 8, 2, 3], [-1, 3, 2, 3], [8000, 3, 12, 3], [8000, 3, 2, null]]) {
+      expect(await rpc(a.id, "submit_check_in", [...bad, null, null, null, "[]"]))
+        .toMatchObject({ ok: false, error: "invalid_check_in" });
+    }
+  });
+
+  it("Sunday reminders go to members who haven't checked in yet, once a week", async () => {
+    const [done, pending] = await Promise.all([createUser({ plan: PLAN.four }), createUser({ plan: PLAN.three })]);
+    await rpc(done.id, "submit_check_in", [8000, 4, 2, 3, null, null, null, "[]"]);
+    await sql(`select public.enqueue_check_in_reminders()`);
+    await sql(`select public.enqueue_check_in_reminders()`);
+    const count = async (u: string) => (await sql(`select 1 from notifications where user_id = $1 and type = 'check_in_reminder'`, [u])).length;
+    expect(await count(done.id)).toBe(0);
+    expect(await count(pending.id)).toBe(1);
+    expect(await rpc(pending.id, "enqueue_check_in_reminders", [])).toMatchObject({ ok: false });
   });
 
   it("only the member and the owner can read a check-in; only the owner can reply", async () => {
     const a = await createUser({ plan: PLAN.four });
     const other = await createUser({ plan: PLAN.four });
     const admin = await createUser({ admin: true });
-    const sub = (await rpc(a.id, "submit_check_in", [3, 3, 3, null, null, "Sore knees", "[]"])) as { rows: { submit_check_in: string }[] };
+    const sub = (await rpc(a.id, "submit_check_in", [6000, 3, 2, 2, null, null, "Sore knees", "[]"])) as { rows: { submit_check_in: string }[] };
     const id = sub.rows[0].submit_check_in;
 
     const peek = (u: string) => asUser(u, (c) => c.query(`select 1 from check_ins where id = $1`, [id]).then((r) => r.rows.length));
@@ -118,7 +132,7 @@ describe("weekly check-ins", () => {
     expect(await sql(`select 1 from notifications where user_id = $1 and type = 'check_in_reply'`, [a.id])).toHaveLength(1);
 
     // Once the coach has replied, the member can't rewrite that week.
-    expect(await rpc(a.id, "submit_check_in", [5, 5, 5, null, null, null, "[]"]))
+    expect(await rpc(a.id, "submit_check_in", [9000, 7, 3, 4, null, null, null, "[]"]))
       .toMatchObject({ ok: false, error: "check_in_locked" });
   });
 });
@@ -180,5 +194,18 @@ describe("churn risk and insights (owner only)", () => {
       "revenue_by_month", "members_by_month", "active_members", "mrr_pence", "churn_rate_90d", "slot_fill", "check_ins_awaiting_reply",
     ]));
     expect(s.revenue_by_month).toHaveLength(6);
+  });
+
+  it("turns 4-weekly prices into monthly revenue (13 payments a year)", async () => {
+    const [{ m }] = await sql<{ m: string }>(`select round(public.monthly_pence(12500, 'week', 4)) as m`);
+    expect(Number(m)).toBe(13542); // £125 × 13 ÷ 12
+    const [{ y }] = await sql<{ y: string }>(`select round(public.monthly_pence(120000, 'year', 1)) as y`);
+    expect(Number(y)).toBe(10000);
+    const admin = await createUser({ admin: true });
+    const before = (await rpc(admin.id, "admin_overview_stats")) as { rows: { admin_overview_stats: { mrr_pence: number } }[] };
+    await createUser({ plan: PLAN.unlimited });
+    const after = (await rpc(admin.id, "admin_overview_stats")) as { rows: { admin_overview_stats: { mrr_pence: number } }[] };
+    expect(after.rows[0].admin_overview_stats.mrr_pence - before.rows[0].admin_overview_stats.mrr_pence).toBeGreaterThanOrEqual(13541);
+    expect(after.rows[0].admin_overview_stats.mrr_pence - before.rows[0].admin_overview_stats.mrr_pence).toBeLessThanOrEqual(13542);
   });
 });

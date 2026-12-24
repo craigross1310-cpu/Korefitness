@@ -22,7 +22,7 @@ export function ChangePlanButton({ plan, featured, upgrade }: { plan: { slug: st
     <ActionForm action={action} pending={pending} className="space-y-3 animate-fade-in">
       <input type="hidden" name="plan" value={plan.slug} />
       <p className={featured ? "text-[13px] text-white/70" : "text-[13px] text-mute"}>
-        Switch to {plan.name} at {plan.price}/month? The change is immediate and any price difference is pro-rated on your next bill.
+        Switch to {plan.name} at {plan.price}? The change is immediate and any price difference is pro-rated on your next bill.
       </p>
       <FormMessage state={state} />
       <div className="flex gap-2">
@@ -33,7 +33,7 @@ export function ChangePlanButton({ plan, featured, upgrade }: { plan: { slug: st
   );
 }
 
-export function CancelMembershipButton({ endsOn }: { endsOn: string | null }) {
+export function CancelMembershipButton({ endsOn, notice }: { endsOn: string | null; notice?: string | null }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(cancelMembership, null);
   if (state?.ok) return <FormMessage state={state} />;
@@ -41,7 +41,10 @@ export function CancelMembershipButton({ endsOn }: { endsOn: string | null }) {
   return (
     <ActionForm action={action} pending={pending} className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-line animate-fade-in">
       <p className="text-sm font-semibold">Cancel your membership?</p>
-      <p className="text-[13px] text-mute">You&apos;ll keep access{endsOn ? ` until ${formatDate(endsOn)}` : " until the end of this billing period"} and won&apos;t be charged again. Existing bookings after that date will be released.</p>
+      <p className="text-[13px] text-mute">
+        {notice ? `Memberships need ${notice}. ` : ""}Your membership will end{endsOn ? ` on ${formatDate(endsOn)}` : " at the end of this billing period"}
+        {notice ? ", and payments due before then are still taken" : " and you won't be charged again"}. You can keep booking until then.
+      </p>
       <FormMessage state={state} />
       <div className="flex gap-2">
         <Button type="button" variant="secondary" className="flex-1" onClick={() => setOpen(false)}>Keep membership</Button>

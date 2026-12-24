@@ -12,6 +12,7 @@ import { fail, ok, type ActionState } from "@/lib/action-state";
 import { dispatchNotifications } from "@/lib/notifications/dispatch";
 import { env, isStripeConfigured } from "@/lib/env";
 import { londonToUtcIso, formatDayLong, formatTime, londonDateKey } from "@/lib/format";
+import { GYM_NAME } from "@/lib/brand";
 
 function done(paths: string[] = ["/admin"]) {
   revalidatePath("/", "layout");
@@ -232,12 +233,20 @@ export async function saveClassType(_: ActionState, form: FormData): Promise<Act
   await requireAdmin();
   const name = str(form, "name");
   if (name.length < 2) return fail("Give the class a name.", { name: "Required" });
-  const row = { name, description: str(form, "description") || null, default_duration_minutes: num(form, "default_duration_minutes") || 45 };
+  const dropIn = str(form, "drop_in_price");
+  const pounds = dropIn === "" ? null : Number(dropIn);
+  if (pounds !== null && !(pounds >= 0 && pounds <= 500)) return fail("Enter a drop-in price in pounds, or leave it blank.", { drop_in_price: "Invalid price" });
+  const row = {
+    name,
+    description: str(form, "description") || null,
+    default_duration_minutes: num(form, "default_duration_minutes") || 60,
+    drop_in_price_pence: pounds === null ? null : Math.round(pounds * 100),
+  };
   const supabase = await createClient();
   const id = str(form, "id");
   const { error } = id ? await supabase.from("classes").update(row).eq("id", id) : await supabase.from("classes").insert(row);
   if (error) return fail(friendlyError(error));
-  done(["/admin/schedule"]);
+  done(["/admin/schedule", "/timetable", "/memberships", "/"]);
   return ok(id ? "Class type updated." : "Class type added.");
 }
 
@@ -461,6 +470,10 @@ export async function updatePlan(_: ActionState, form: FormData): Promise<Action
   const all = bool(form, "access_all_classes");
   const days = form.getAll("weekday").map(Number).filter((n) => n >= 1 && n <= 7);
   if (!all && !days.length) return fail("Choose which days this membership can book, or allow all classes.");
+  const classIds = form.getAll("class_id").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v));
+  const perWeekRaw = str(form, "sessions_per_week");
+  const perWeek = perWeekRaw === "" ? null : Number(perWeekRaw);
+  if (perWeek !== null && !(Number.isInteger(perWeek) && perWeek >= 1 && perWeek <= 21)) return fail("Sessions per week must be between 1 and 21, or blank for no limit.", { sessions_per_week: "Invalid" });
   const features = str(form, "features").split("\n").map((l) => l.trim()).filter(Boolean);
   const supabase = await createClient();
   const { data: plan, error } = await supabase
@@ -472,7 +485,8 @@ export async function updatePlan(_: ActionState, form: FormData): Promise<Action
       features,
       access_all_classes: all,
       allowed_weekdays: all ? [1, 2, 3, 4, 5, 6, 7] : days,
-      pt_sessions_per_month: Math.max(0, num(form, "pt_sessions_per_month") || 0),
+      allowed_class_ids: all ? [] : classIds,
+      sessions_per_week: perWeek,
       is_featured: bool(form, "is_featured"),
       is_active: bool(form, "is_active"),
       sort_order: num(form, "sort_order") || 0,
@@ -483,16 +497,16 @@ export async function updatePlan(_: ActionState, form: FormData): Promise<Action
   if (error) return fail(friendlyError(error));
   if (plan.stripe_product_id && isStripeConfigured()) {
     const { getStripe } = await import("@/lib/billing/stripe");
-    await getStripe().products.update(plan.stripe_product_id, { name: `KORE Fitness — ${plan.name}`, description: plan.description || undefined }).catch((e) => console.error(e));
+    await getStripe().products.update(plan.stripe_product_id, { name: `${GYM_NAME} — ${plan.name}`, description: plan.description || undefined }).catch((e) => console.error(e));
   }
-  done(["/admin/memberships", "/membership"]);
+  done(["/admin/memberships", "/membership", "/memberships", "/"]);
   return ok("Membership saved. Changes are live for members.");
 }
 
 export async function changePrice(_: ActionState, form: FormData): Promise<ActionState> {
   await requireAdmin();
   const pounds = Number(str(form, "price"));
-  if (!(pounds > 0) || pounds > 10000) return fail("Enter a valid monthly price.", { price: "Invalid price" });
+  if (!(pounds > 0) || pounds > 10000) return fail("Enter a valid price.", { price: "Invalid price" });
   if (!bool(form, "confirm")) return fail("Tick the confirmation box to change the price.", { confirm: "Required" });
   const pence = Math.round(pounds * 100);
   const supabase = await createClient();
@@ -536,6 +550,8 @@ const settingsSchema = z.object({
   booking_window_days: z.coerce.number().int().min(1).max(90),
   cancellation_cutoff_minutes: z.coerce.number().int().min(0).max(2880),
   waitlist_auto_promote_cutoff_minutes: z.coerce.number().int().min(0).max(2880),
+  cancellation_notice_days: z.coerce.number().int().min(0).max(120),
+  opening_hours: z.string().trim().max(500),
 });
 
 export async function updateSettings(_: ActionState, form: FormData): Promise<ActionState> {
@@ -552,11 +568,12 @@ export async function updateSettings(_: ActionState, form: FormData): Promise<Ac
       tagline: nullify(d.tagline), about: nullify(d.about), contact_email: nullify(d.contact_email), phone: nullify(d.phone),
       whatsapp_number: nullify(d.whatsapp_number), address_line1: nullify(d.address_line1), address_line2: nullify(d.address_line2),
       city: nullify(d.city), postcode: nullify(d.postcode), google_maps_url: nullify(d.google_maps_url),
+      opening_hours: nullify(d.opening_hours),
     })
     .eq("id", 1);
   if (error) return fail(friendlyError(error));
   await supabase.rpc("ensure_upcoming_sessions");
-  done(["/admin/settings", "/contact", "/"]);
+  done(["/admin/settings", "/contact", "/", "/about", "/faqs", "/memberships", "/timetable"]);
   return ok("Settings saved. The member app and website are updated.");
 }
 

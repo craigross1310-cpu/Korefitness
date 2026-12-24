@@ -27,7 +27,7 @@ export default async function CheckInsPage({ searchParams }: PageProps<"/admin/c
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Coaching" title="Check-ins" description="Members check in weekly with energy, sleep, mood and goal progress. A short reply goes a long way." />
+      <PageHeader eyebrow="Coaching" title="Check-ins" description="Members check in every Sunday with steps, protein, water, sessions and goal progress. A short reply goes a long way." />
       <div className="inline-flex rounded-full bg-white p-1 ring-1 ring-line">
         {([["waiting", `Needs reply${waiting ? ` · ${waiting}` : ""}`], ["all", "All recent"]] as const).map(([t, label]) => (
           <Link key={t} href={`/admin/check-ins?tab=${t}`} className={cn("rounded-full px-4 py-2 text-[13px] font-medium", tab === t ? "bg-ink text-white" : "text-mute hover:text-ink")}>{label}</Link>

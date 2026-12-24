@@ -192,6 +192,17 @@ export function renderNotification(type: string, p: NotificationPayload, ctx: Re
         cta: { label: "See your progress", url: url("/progress") },
         short: "Your coach replied to your check-in",
       };
+    case "check_in_reminder":
+      return {
+        subject: "Time for your weekly check-in",
+        heading: "Weekly check-in",
+        lines: [
+          "It's Sunday, so it's check-in time. Log your steps, protein, water and sessions for the week. It takes two minutes.",
+          "Your coach reads every check-in and replies.",
+        ],
+        cta: { label: "Check in now", url: url("/progress#check-in") },
+        short: "Time for your weekly check-in",
+      };
     case "goal_achieved":
       return {
         subject: `Goal achieved: ${String(p.goal_title ?? "your goal")}`,

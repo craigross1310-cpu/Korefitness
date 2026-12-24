@@ -17,7 +17,7 @@ export function SettingsForm({ settings: s }: { settings: Tables<"gym_settings">
     <ActionForm action={action} pending={pending} className="space-y-6">
       <FormMessage state={state} />
       <Card>
-        <CardHeader title="About KORE" description="Shown on the website and Contact page." />
+        <CardHeader title="About the gym" description="Shown on the website, About and Contact pages." />
         <CardBody className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Gym name" htmlFor="gym_name" error={fe.gym_name}><Input id="gym_name" name="gym_name" defaultValue={s.gym_name} required /></Field>
@@ -44,14 +44,16 @@ export function SettingsForm({ settings: s }: { settings: Tables<"gym_settings">
           <Field label="City" htmlFor="city"><Input id="city" name="city" defaultValue={s.city ?? ""} /></Field>
           <Field label="Postcode" htmlFor="postcode"><Input id="postcode" name="postcode" defaultValue={s.postcode ?? ""} /></Field>
           <Field label="Google Maps link (optional)" htmlFor="google_maps_url" error={fe.google_maps_url} hint="If blank, directions use the address above." className="sm:col-span-2"><Input id="google_maps_url" name="google_maps_url" type="url" defaultValue={s.google_maps_url ?? ""} /></Field>
+          <Field label="Opening hours" htmlFor="opening_hours" hint="One line per row, e.g. “Monday to Friday: 05:45 – 21:00”." className="sm:col-span-2"><Textarea id="opening_hours" name="opening_hours" rows={3} defaultValue={s.opening_hours ?? ""} /></Field>
         </CardBody>
       </Card>
       <Card>
         <CardHeader title="Booking rules" />
-        <CardBody className="grid gap-4 sm:grid-cols-3">
+        <CardBody className="grid gap-4 sm:grid-cols-2">
           <Field label="Book up to (days ahead)" htmlFor="booking_window_days" error={fe.booking_window_days}><Input id="booking_window_days" name="booking_window_days" type="number" min={1} max={90} defaultValue={s.booking_window_days} /></Field>
-          <Field label="Cancel online until (minutes before)" htmlFor="cancellation_cutoff_minutes" hint="0 = right up to the start."><Input id="cancellation_cutoff_minutes" name="cancellation_cutoff_minutes" type="number" min={0} max={2880} defaultValue={s.cancellation_cutoff_minutes} /></Field>
+          <Field label="Cancel online until (minutes before)" htmlFor="cancellation_cutoff_minutes" hint="0 = right up to the start. 720 = 12 hours."><Input id="cancellation_cutoff_minutes" name="cancellation_cutoff_minutes" type="number" min={0} max={2880} defaultValue={s.cancellation_cutoff_minutes} /></Field>
           <Field label="Auto-book from waiting list until (minutes before)" htmlFor="waitlist_auto_promote_cutoff_minutes" hint="After this, everyone waiting is emailed instead."><Input id="waitlist_auto_promote_cutoff_minutes" name="waitlist_auto_promote_cutoff_minutes" type="number" min={0} max={2880} defaultValue={s.waitlist_auto_promote_cutoff_minutes} /></Field>
+          <Field label="Notice to cancel a membership (days)" htmlFor="cancellation_notice_days" error={fe.cancellation_notice_days} hint="0 = ends at the end of the current billing period. 30 = one month's notice."><Input id="cancellation_notice_days" name="cancellation_notice_days" type="number" min={0} max={120} defaultValue={s.cancellation_notice_days} /></Field>
         </CardBody>
       </Card>
       <div className="sticky bottom-4 z-10 flex justify-end">

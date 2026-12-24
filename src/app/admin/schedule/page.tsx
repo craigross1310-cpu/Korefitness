@@ -40,7 +40,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
         description="Change times, days and capacities here — the member timetable updates instantly."
       />
       <ScheduleManager
-        classes={(classes ?? []).map((c) => ({ id: c.id, name: c.name, description: c.description, duration: c.default_duration_minutes }))}
+        classes={(classes ?? []).map((c) => ({ id: c.id, name: c.name, description: c.description, duration: c.default_duration_minutes, dropInPence: c.drop_in_price_pence }))}
         slots={slotRows}
         sessions={sessionRows}
         todayKey={today}

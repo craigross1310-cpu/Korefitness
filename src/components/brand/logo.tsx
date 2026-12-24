@@ -2,7 +2,7 @@ import { KORE_LOGO_PATH, KORE_LOGO_VIEWBOX } from "./logo-path";
 import { cn } from "@/lib/cn";
 
 /** The KORE wordmark. Inherits text colour, so it works on light and dark. */
-export function KoreLogo({ className, title = "KORE Fitness" }: { className?: string; title?: string }) {
+export function KoreLogo({ className, title = "Kore Fitness & Nutrition" }: { className?: string; title?: string }) {
   return (
     <svg viewBox={KORE_LOGO_VIEWBOX} role="img" aria-label={title} className={cn("h-5 w-auto fill-current", className)}>
       <path fillRule="evenodd" d={KORE_LOGO_PATH} />

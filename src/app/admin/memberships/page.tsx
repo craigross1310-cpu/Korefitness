@@ -18,9 +18,10 @@ export default async function MembershipsAdminPage({ searchParams }: PageProps<"
   const sp = await searchParams;
   const tab = sp.tab === "cancelled" ? "cancelled" : "active";
   const supabase = await createClient();
-  const [{ data: plans }, { data: subs }] = await Promise.all([
+  const [{ data: plans }, { data: subs }, { data: classes }] = await Promise.all([
     supabase.from("membership_plans").select("*").order("sort_order"),
     supabase.from("subscriptions").select("id, status, provider, price_pence, cancel_at_period_end, current_period_end, canceled_at, started_at, updated_at, plan_id, user_id, profiles(full_name, email)").order("updated_at", { ascending: false }).limit(500),
+    supabase.from("classes").select("id, name").eq("is_active", true).order("name"),
   ]);
   const count = (planId: string, f: (s: NonNullable<typeof subs>[number]) => boolean) => (subs ?? []).filter((s) => s.plan_id === planId && f(s)).length;
   const isLive = (s: { status: string }) => ["active", "trialing", "past_due", "unpaid"].includes(s.status);
@@ -38,6 +39,7 @@ export default async function MembershipsAdminPage({ searchParams }: PageProps<"
             plan={p}
             stats={{ active: count(p.id, (s) => ["active", "trialing"].includes(s.status)), pastDue: count(p.id, (s) => ["past_due", "unpaid"].includes(s.status)), cancelled: count(p.id, (s) => s.status === "canceled") }}
             stripeReady={isStripeConfigured()}
+            classes={classes ?? []}
           />
         ))}
       </div>

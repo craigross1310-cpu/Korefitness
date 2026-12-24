@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { firstName } from "@/lib/format";
 import { renderEmailHtml, renderEmailText, renderNotification, type NotificationPayload } from "./templates";
 import { sendEmail } from "./channels";
+import { GYM_NAME } from "@/lib/brand";
 
 const MAX_ATTEMPTS = 5;
 
@@ -33,7 +34,7 @@ export async function dispatchNotifications(limit = 50) {
       result.skipped++;
       continue;
     }
-    const ctx = { firstName: firstName(person.full_name), siteUrl: env.siteUrl, gymName: settings?.gym_name ?? "KORE Fitness" };
+    const ctx = { firstName: firstName(person.full_name), siteUrl: env.siteUrl, gymName: settings?.gym_name ?? GYM_NAME };
     try {
       const rendered = renderNotification(n.type, n.payload as NotificationPayload, ctx);
       const out = await sendEmail({

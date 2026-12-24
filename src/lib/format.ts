@@ -96,8 +96,42 @@ export function firstName(name: string | null | undefined) {
   return (name ?? "").trim().split(/\s+/)[0] || "there";
 }
 
-export function describeAccess(plan: { access_all_classes: boolean; allowed_weekdays: number[] }) {
-  if (plan.access_all_classes) return "All scheduled classes";
-  const days = [...plan.allowed_weekdays].sort().map((d) => weekdayName(d, "short"));
-  return days.length ? days.join(" · ") : "No classes";
+type AccessPlan = {
+  access_all_classes: boolean;
+  allowed_weekdays: number[];
+  allowed_class_ids?: string[] | null;
+  sessions_per_week?: number | null;
+};
+
+/** Plain-English summary of what a membership can book. */
+export function describeAccess(plan: AccessPlan, classNames?: Map<string, string>) {
+  const limit = plan.sessions_per_week ? `Any ${plan.sessions_per_week} session${plan.sessions_per_week === 1 ? "" : "s"} a week` : null;
+  if (plan.access_all_classes) return limit ?? "Every session in the timetable";
+  const parts: string[] = [];
+  if (limit) parts.push(limit);
+  const ids = plan.allowed_class_ids ?? [];
+  if (ids.length) {
+    const names = ids.map((id) => classNames?.get(id)).filter((n): n is string => Boolean(n));
+    parts.push(names.length ? names.join(" & ") : "Selected class types");
+  }
+  const days = [...plan.allowed_weekdays].sort();
+  if (days.length && days.length < 7) parts.push(days.map((d) => weekdayName(d, "short")).join(" · "));
+  if (!days.length) return "No classes";
+  return parts.length ? parts.join(" · ") : "Every session in the timetable";
+}
+
+type BillingPlan = { billing_interval: string; billing_interval_count?: number | null };
+
+/** "4 weeks", "month", "year", "2 months"… */
+export function billingPeriod(plan: BillingPlan) {
+  const n = plan.billing_interval_count ?? 1;
+  const unit = plan.billing_interval === "week" ? "week" : plan.billing_interval === "year" ? "year" : "month";
+  return n === 1 ? unit : `${n} ${unit}s`;
+}
+
+/** "every 4 weeks", "monthly", "yearly". */
+export function billingAdverb(plan: BillingPlan) {
+  const n = plan.billing_interval_count ?? 1;
+  if (n === 1) return plan.billing_interval === "week" ? "weekly" : plan.billing_interval === "year" ? "yearly" : "monthly";
+  return `every ${billingPeriod(plan)}`;
 }

@@ -51,14 +51,14 @@ isOneToOne: false
                   ]
                 },"check_ins": {
                   Row: {
-                    "body_weight_kg": number | null,"coach_id": string | null,"coach_replied_at": string | null,"coach_reply": string | null,"created_at": string,"energy": number,"id": string,"mood": number,"sleep": number,"struggles": string | null,"updated_at": string,"user_id": string,"week_start": string,"wins": string | null
+                    "avg_daily_steps": number | null,"body_weight_kg": number | null,"coach_id": string | null,"coach_replied_at": string | null,"coach_reply": string | null,"created_at": string,"energy": number | null,"id": string,"mood": number | null,"protein_days": number | null,"sessions_completed": number | null,"sleep": number | null,"struggles": string | null,"updated_at": string,"user_id": string,"water_litres": number | null,"week_start": string,"wins": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "body_weight_kg"?: number | null,"coach_id"?: string | null,"coach_replied_at"?: string | null,"coach_reply"?: string | null,"created_at"?: string,"energy": number,"id"?: string,"mood": number,"sleep": number,"struggles"?: string | null,"updated_at"?: string,"user_id": string,"week_start": string,"wins"?: string | null
+                    "avg_daily_steps"?: number | null,"body_weight_kg"?: number | null,"coach_id"?: string | null,"coach_replied_at"?: string | null,"coach_reply"?: string | null,"created_at"?: string,"energy"?: number | null,"id"?: string,"mood"?: number | null,"protein_days"?: number | null,"sessions_completed"?: number | null,"sleep"?: number | null,"struggles"?: string | null,"updated_at"?: string,"user_id": string,"water_litres"?: number | null,"week_start": string,"wins"?: string | null
                   }
                   Update: {
-                    "body_weight_kg"?: number | null,"coach_id"?: string | null,"coach_replied_at"?: string | null,"coach_reply"?: string | null,"created_at"?: string,"energy"?: number,"id"?: string,"mood"?: number,"sleep"?: number,"struggles"?: string | null,"updated_at"?: string,"user_id"?: string,"week_start"?: string,"wins"?: string | null
+                    "avg_daily_steps"?: number | null,"body_weight_kg"?: number | null,"coach_id"?: string | null,"coach_replied_at"?: string | null,"coach_reply"?: string | null,"created_at"?: string,"energy"?: number | null,"id"?: string,"mood"?: number | null,"protein_days"?: number | null,"sessions_completed"?: number | null,"sleep"?: number | null,"struggles"?: string | null,"updated_at"?: string,"user_id"?: string,"water_litres"?: number | null,"week_start"?: string,"wins"?: string | null
                   }
                   Relationships: [
                     {
@@ -123,14 +123,14 @@ isOneToOne: false
                   ]
                 },"classes": {
                   Row: {
-                    "created_at": string,"default_duration_minutes": number,"description": string | null,"id": string,"is_active": boolean,"name": string,"updated_at": string
+                    "created_at": string,"default_duration_minutes": number,"description": string | null,"drop_in_price_pence": number | null,"id": string,"is_active": boolean,"name": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"default_duration_minutes"?: number,"description"?: string | null,"id"?: string,"is_active"?: boolean,"name": string,"updated_at"?: string
+                    "created_at"?: string,"default_duration_minutes"?: number,"description"?: string | null,"drop_in_price_pence"?: number | null,"id"?: string,"is_active"?: boolean,"name": string,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"default_duration_minutes"?: number,"description"?: string | null,"id"?: string,"is_active"?: boolean,"name"?: string,"updated_at"?: string
+                    "created_at"?: string,"default_duration_minutes"?: number,"description"?: string | null,"drop_in_price_pence"?: number | null,"id"?: string,"is_active"?: boolean,"name"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -169,14 +169,14 @@ isOneToOne: false
                   ]
                 },"gym_settings": {
                   Row: {
-                    "about": string | null,"address_line1": string | null,"address_line2": string | null,"booking_window_days": number,"cancellation_cutoff_minutes": number,"city": string | null,"contact_email": string | null,"google_maps_url": string | null,"gym_name": string,"id": number,"instagram_handle": string,"instagram_url": string,"phone": string | null,"postcode": string | null,"sessions_generated_through": string | null,"tagline": string | null,"updated_at": string,"waitlist_auto_promote_cutoff_minutes": number,"whatsapp_number": string | null
+                    "about": string | null,"address_line1": string | null,"address_line2": string | null,"booking_window_days": number,"cancellation_cutoff_minutes": number,"cancellation_notice_days": number,"city": string | null,"contact_email": string | null,"google_maps_url": string | null,"gym_name": string,"id": number,"instagram_handle": string,"instagram_url": string,"opening_hours": string | null,"phone": string | null,"postcode": string | null,"sessions_generated_through": string | null,"tagline": string | null,"updated_at": string,"waitlist_auto_promote_cutoff_minutes": number,"whatsapp_number": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "about"?: string | null,"address_line1"?: string | null,"address_line2"?: string | null,"booking_window_days"?: number,"cancellation_cutoff_minutes"?: number,"city"?: string | null,"contact_email"?: string | null,"google_maps_url"?: string | null,"gym_name"?: string,"id"?: number,"instagram_handle"?: string,"instagram_url"?: string,"phone"?: string | null,"postcode"?: string | null,"sessions_generated_through"?: string | null,"tagline"?: string | null,"updated_at"?: string,"waitlist_auto_promote_cutoff_minutes"?: number,"whatsapp_number"?: string | null
+                    "about"?: string | null,"address_line1"?: string | null,"address_line2"?: string | null,"booking_window_days"?: number,"cancellation_cutoff_minutes"?: number,"cancellation_notice_days"?: number,"city"?: string | null,"contact_email"?: string | null,"google_maps_url"?: string | null,"gym_name"?: string,"id"?: number,"instagram_handle"?: string,"instagram_url"?: string,"opening_hours"?: string | null,"phone"?: string | null,"postcode"?: string | null,"sessions_generated_through"?: string | null,"tagline"?: string | null,"updated_at"?: string,"waitlist_auto_promote_cutoff_minutes"?: number,"whatsapp_number"?: string | null
                   }
                   Update: {
-                    "about"?: string | null,"address_line1"?: string | null,"address_line2"?: string | null,"booking_window_days"?: number,"cancellation_cutoff_minutes"?: number,"city"?: string | null,"contact_email"?: string | null,"google_maps_url"?: string | null,"gym_name"?: string,"id"?: number,"instagram_handle"?: string,"instagram_url"?: string,"phone"?: string | null,"postcode"?: string | null,"sessions_generated_through"?: string | null,"tagline"?: string | null,"updated_at"?: string,"waitlist_auto_promote_cutoff_minutes"?: number,"whatsapp_number"?: string | null
+                    "about"?: string | null,"address_line1"?: string | null,"address_line2"?: string | null,"booking_window_days"?: number,"cancellation_cutoff_minutes"?: number,"cancellation_notice_days"?: number,"city"?: string | null,"contact_email"?: string | null,"google_maps_url"?: string | null,"gym_name"?: string,"id"?: number,"instagram_handle"?: string,"instagram_url"?: string,"opening_hours"?: string | null,"phone"?: string | null,"postcode"?: string | null,"sessions_generated_through"?: string | null,"tagline"?: string | null,"updated_at"?: string,"waitlist_auto_promote_cutoff_minutes"?: number,"whatsapp_number"?: string | null
                   }
                   Relationships: [
                     
@@ -203,14 +203,14 @@ isOneToOne: false
                   ]
                 },"membership_plans": {
                   Row: {
-                    "access_all_classes": boolean,"allowed_weekdays": (number)[],"billing_interval": string,"created_at": string,"currency": string,"description": string | null,"features": (string)[],"id": string,"is_active": boolean,"is_featured": boolean,"name": string,"price_pence": number,"pt_sessions_per_month": number,"slug": string,"sort_order": number,"stripe_price_id": string | null,"stripe_product_id": string | null,"tagline": string | null,"updated_at": string
+                    "access_all_classes": boolean,"allowed_class_ids": (string)[],"allowed_weekdays": (number)[],"billing_interval": string,"billing_interval_count": number,"created_at": string,"currency": string,"description": string | null,"features": (string)[],"id": string,"is_active": boolean,"is_featured": boolean,"name": string,"price_pence": number,"pt_sessions_per_month": number,"sessions_per_week": number | null,"slug": string,"sort_order": number,"stripe_price_id": string | null,"stripe_product_id": string | null,"tagline": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_all_classes"?: boolean,"allowed_weekdays"?: (number)[],"billing_interval"?: string,"created_at"?: string,"currency"?: string,"description"?: string | null,"features"?: (string)[],"id"?: string,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"price_pence": number,"pt_sessions_per_month"?: number,"slug": string,"sort_order"?: number,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"tagline"?: string | null,"updated_at"?: string
+                    "access_all_classes"?: boolean,"allowed_class_ids"?: (string)[],"allowed_weekdays"?: (number)[],"billing_interval"?: string,"billing_interval_count"?: number,"created_at"?: string,"currency"?: string,"description"?: string | null,"features"?: (string)[],"id"?: string,"is_active"?: boolean,"is_featured"?: boolean,"name": string,"price_pence": number,"pt_sessions_per_month"?: number,"sessions_per_week"?: number | null,"slug": string,"sort_order"?: number,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"tagline"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "access_all_classes"?: boolean,"allowed_weekdays"?: (number)[],"billing_interval"?: string,"created_at"?: string,"currency"?: string,"description"?: string | null,"features"?: (string)[],"id"?: string,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"price_pence"?: number,"pt_sessions_per_month"?: number,"slug"?: string,"sort_order"?: number,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"tagline"?: string | null,"updated_at"?: string
+                    "access_all_classes"?: boolean,"allowed_class_ids"?: (string)[],"allowed_weekdays"?: (number)[],"billing_interval"?: string,"billing_interval_count"?: number,"created_at"?: string,"currency"?: string,"description"?: string | null,"features"?: (string)[],"id"?: string,"is_active"?: boolean,"is_featured"?: boolean,"name"?: string,"price_pence"?: number,"pt_sessions_per_month"?: number,"sessions_per_week"?: number | null,"slug"?: string,"sort_order"?: number,"stripe_price_id"?: string | null,"stripe_product_id"?: string | null,"tagline"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -311,14 +311,14 @@ isOneToOne: false
                   ]
                 },"subscriptions": {
                   Row: {
-                    "cancel_at_period_end": boolean,"canceled_at": string | null,"created_at": string,"current_period_end": string | null,"current_period_start": string | null,"ended_at": string | null,"id": string,"plan_id": string,"price_pence": number | null,"provider": string,"started_at": string,"status": Database["public"]['Enums']["subscription_status"],"stripe_price_id": string | null,"stripe_subscription_id": string | null,"updated_at": string,"user_id": string
+                    "cancel_at": string | null,"cancel_at_period_end": boolean,"canceled_at": string | null,"created_at": string,"current_period_end": string | null,"current_period_start": string | null,"ended_at": string | null,"id": string,"plan_id": string,"price_pence": number | null,"provider": string,"started_at": string,"status": Database["public"]['Enums']["subscription_status"],"stripe_price_id": string | null,"stripe_subscription_id": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "cancel_at_period_end"?: boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end"?: string | null,"current_period_start"?: string | null,"ended_at"?: string | null,"id"?: string,"plan_id": string,"price_pence"?: number | null,"provider"?: string,"started_at"?: string,"status": Database["public"]['Enums']["subscription_status"],"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string,"user_id": string
+                    "cancel_at"?: string | null,"cancel_at_period_end"?: boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end"?: string | null,"current_period_start"?: string | null,"ended_at"?: string | null,"id"?: string,"plan_id": string,"price_pence"?: number | null,"provider"?: string,"started_at"?: string,"status": Database["public"]['Enums']["subscription_status"],"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "cancel_at_period_end"?: boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end"?: string | null,"current_period_start"?: string | null,"ended_at"?: string | null,"id"?: string,"plan_id"?: string,"price_pence"?: number | null,"provider"?: string,"started_at"?: string,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "cancel_at"?: string | null,"cancel_at_period_end"?: boolean,"canceled_at"?: string | null,"created_at"?: string,"current_period_end"?: string | null,"current_period_start"?: string | null,"ended_at"?: string | null,"id"?: string,"plan_id"?: string,"price_pence"?: number | null,"provider"?: string,"started_at"?: string,"status"?: Database["public"]['Enums']["subscription_status"],"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -369,7 +369,7 @@ isOneToOne: false
           Functions: {
             "active_subscription":
 { Args: { "p_user": string }; Returns: {
-              "access_all_classes": boolean,"allowed_weekdays": (number)[],"plan_id": string,"plan_name": string,"subscription_id": string
+              "access_all_classes": boolean,"allowed_class_ids": (string)[],"allowed_weekdays": (number)[],"plan_id": string,"plan_name": string,"sessions_per_week": number,"subscription_id": string
             }[]
                            },
 "admin_add_booking":
@@ -495,7 +495,8 @@ isOneToOne: false
                            },
 "admin_set_manual_membership":
 { Args: { "p_plan_id": string,"p_user_id": string }; Returns: {
-              "cancel_at_period_end": boolean,
+              "cancel_at": string | null,
+"cancel_at_period_end": boolean,
 "canceled_at": string | null,
 "created_at": string,
 "current_period_end": string | null,
@@ -625,6 +626,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"enqueue_check_in_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "enqueue_notification":
 { Args: { "p_dedupe_key"?: string,"p_payload"?: Json,"p_type": string,"p_user": string }; Returns: undefined
                            },
@@ -648,6 +652,12 @@ isOneToOne: false
                            },
 "london_week_start":
 { Args: { "p_at"?: string }; Returns: string
+                           },
+"member_week_booking_count":
+{ Args: { "p_day": string,"p_exclude"?: string,"p_user": string }; Returns: number
+                           },
+"monthly_pence":
+{ Args: { "p_count": number,"p_interval": string,"p_price": number }; Returns: number
                            },
 "my_waitlist_positions":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -673,7 +683,7 @@ isOneToOne: false
 { Args: { "p_goal_id": string,"p_status": Database["public"]['Enums']["goal_status"] }; Returns: undefined
                            },
 "submit_check_in":
-{ Args: { "p_body_weight": number,"p_energy": number,"p_mood": number,"p_progress"?: Json,"p_sleep": number,"p_struggles": string,"p_wins": string }; Returns: string
+{ Args: { "p_body_weight": number,"p_progress"?: Json,"p_protein_days": number,"p_sessions": number,"p_steps": number,"p_struggles": string,"p_water_litres": number,"p_wins": string }; Returns: string
                            }
           }
           Enums: {

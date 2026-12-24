@@ -10,10 +10,10 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CheckInForm, CheckInSummary, GoalActions, NewGoalButton } from "./progress-ui";
 import { WeightTrend } from "@/components/member/weight-trend";
+import { CHECK_IN_WINDOW, checkInSummary, goalCategoryLabel } from "@/lib/check-in";
 
 export const metadata: Metadata = { title: "Progress" };
 
-const CATEGORY: Record<string, string> = { strength: "Strength", fitness: "Fitness", body: "Body", habit: "Habit", other: "Goal" };
 
 export default async function ProgressPage() {
   requireFeature("goals");
@@ -50,12 +50,12 @@ export default async function ProgressPage() {
         <Card id="check-in">
           <CardHeader
             title="This week's check-in"
-            description={`Week of ${formatDate(p.thisWeekStart)} — takes a minute. Your coach reads every one.`}
+            description={`Week of ${formatDate(p.thisWeekStart)} · check in ${CHECK_IN_WINDOW}. Takes two minutes and your coach reads every one.`}
           />
           <CardBody>
             {p.thisWeekCheckIn && p.thisWeekCheckIn.coach_reply
               ? <CheckInSummary checkIn={p.thisWeekCheckIn} goals={p.goals} />
-              : <CheckInForm goals={active} existing={p.thisWeekCheckIn} />}
+              : <CheckInForm goals={active} existing={p.thisWeekCheckIn} sessionsThisWeek={p.classesThisWeek} />}
           </CardBody>
         </Card>
 
@@ -64,7 +64,7 @@ export default async function ProgressPage() {
             <CardHeader title="Goals" description="Update them in your weekly check-in." />
             <CardBody className="pt-3">
               {active.length === 0 && achieved.length === 0 ? (
-                <EmptyState icon={Target} title="No goals yet" description="Strength, consistency, body composition — pick one or two to work towards." action={<NewGoalButton variant="primary" />} className="border-0 bg-transparent py-6" />
+                <EmptyState icon={Target} title="No goals yet" description="Strength, an event, consistency or mobility. Pick one or two to work towards." action={<NewGoalButton variant="primary" />} className="border-0 bg-transparent py-6" />
               ) : (
                 <ul className="divide-y divide-line">
                   {[...active, ...achieved].map((g) => {
@@ -73,7 +73,7 @@ export default async function ProgressPage() {
                       <li key={g.id} className="py-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-mute">{CATEGORY[g.category] ?? "Goal"}{g.target_date ? ` · by ${formatDate(g.target_date)}` : ""}</p>
+                            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-mute">{goalCategoryLabel(g.category, false)}{g.target_date ? ` · by ${formatDate(g.target_date)}` : ""}</p>
                             <p className="mt-0.5 font-semibold">{g.title}</p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1">
@@ -118,7 +118,7 @@ export default async function ProgressPage() {
                 <li key={c.id} className="rounded-2xl bg-paper p-4 ring-1 ring-line">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-semibold">Week of {formatDate(c.week_start)} – {formatDate(addDaysKey(c.week_start, 6))}</p>
-                    <p className="tabular text-[12px] text-mute">Energy {c.energy}/5 · Sleep {c.sleep}/5 · Mood {c.mood}/5{c.body_weight_kg ? ` · ${c.body_weight_kg} kg` : ""}</p>
+                    <p className="tabular text-[12px] text-mute">{checkInSummary(c)}</p>
                   </div>
                   {c.wins && <p className="mt-2 text-[14px]"><span className="text-mute">Wins: </span>{c.wins}</p>}
                   {c.struggles && <p className="mt-1 text-[14px]"><span className="text-mute">Tough: </span>{c.struggles}</p>}

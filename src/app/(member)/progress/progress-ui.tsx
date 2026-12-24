@@ -11,29 +11,23 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { FormMessage, Notice } from "@/components/ui/notice";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/cn";
+import { GOAL_CATEGORIES, checkInSummary, goalCategoryLabel } from "@/lib/check-in";
 
 type Goal = Tables<"member_goals">;
 type CheckIn = Tables<"check_ins"> & { goal_progress: { goal_id: string; value: number }[] };
 
-const SCALES = {
-  energy: { label: "Energy", low: "Drained", high: "Flying" },
-  sleep: { label: "Sleep", low: "Poor", high: "Great" },
-  mood: { label: "Mood", low: "Low", high: "Great" },
-} as const;
-
-function Rating({ name, defaultValue }: { name: keyof typeof SCALES; defaultValue?: number }) {
-  const [value, setValue] = useState<number | undefined>(defaultValue);
-  const s = SCALES[name];
+function ProteinDays({ defaultValue }: { defaultValue?: number | null }) {
+  const [value, setValue] = useState<number | undefined>(defaultValue ?? undefined);
   return (
     <fieldset>
       <legend className="mb-2 flex w-full justify-between text-[13px] font-medium">
-        <span>{s.label}</span>
-        <span className="text-[12px] font-normal text-mute">{s.low} → {s.high}</span>
+        <span>Days you hit your protein target</span>
+        <span className="text-[12px] font-normal text-mute">out of 7</span>
       </legend>
-      <div className="grid grid-cols-5 gap-1.5">
-        {[1, 2, 3, 4, 5].map((n) => (
+      <div className="grid grid-cols-8 gap-1.5">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
           <label key={n} className="cursor-pointer">
-            <input type="radio" name={name} value={n} checked={value === n} onChange={() => setValue(n)} className="peer sr-only" required />
+            <input type="radio" name="protein_days" value={n} checked={value === n} onChange={() => setValue(n)} className="peer sr-only" required />
             <span className={cn(
               "tabular flex h-11 items-center justify-center rounded-xl text-[15px] font-semibold ring-1 transition peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2",
               value === n ? "bg-ink text-white ring-ink" : "bg-white text-graphite ring-line hover:ring-ink/30",
@@ -45,7 +39,7 @@ function Rating({ name, defaultValue }: { name: keyof typeof SCALES; defaultValu
   );
 }
 
-export function CheckInForm({ goals, existing }: { goals: Goal[]; existing: CheckIn | null }) {
+export function CheckInForm({ goals, existing, sessionsThisWeek }: { goals: Goal[]; existing: CheckIn | null; sessionsThisWeek: number }) {
   const [state, action, pending] = useActionState(submitCheckIn, null);
   const prev = new Map((existing?.goal_progress ?? []).map((g) => [g.goal_id, g.value]));
   const measurable = goals.filter((g) => g.target_value !== null);
@@ -54,10 +48,17 @@ export function CheckInForm({ goals, existing }: { goals: Goal[]; existing: Chec
       <FormMessage state={state} />
       {existing && !state && <Notice tone="info">You've checked in this week. You can update it until your coach replies.</Notice>}
       <div className="grid gap-4 sm:grid-cols-3">
-        <Rating name="energy" defaultValue={existing?.energy} />
-        <Rating name="sleep" defaultValue={existing?.sleep} />
-        <Rating name="mood" defaultValue={existing?.mood} />
+        <Field label="Average daily steps" htmlFor="steps" error={state?.fieldErrors?.steps}>
+          <Input id="steps" name="steps" inputMode="numeric" pattern="[0-9]*" placeholder="e.g. 8000" defaultValue={existing?.avg_daily_steps?.toString() ?? ""} required />
+        </Field>
+        <Field label="Water per day (litres)" htmlFor="water_litres" error={state?.fieldErrors?.water_litres}>
+          <Input id="water_litres" name="water_litres" inputMode="decimal" placeholder="e.g. 2.5" defaultValue={existing?.water_litres?.toString() ?? ""} required />
+        </Field>
+        <Field label="Sessions completed" htmlFor="sessions" hint={`${sessionsThisWeek} booked with us this week`} error={state?.fieldErrors?.sessions}>
+          <Input id="sessions" name="sessions" inputMode="numeric" pattern="[0-9]*" defaultValue={(existing?.sessions_completed ?? sessionsThisWeek).toString()} required />
+        </Field>
       </div>
+      <ProteinDays defaultValue={existing?.protein_days} />
       {measurable.length > 0 && (
         <div className="space-y-3 rounded-2xl bg-paper p-4 ring-1 ring-line">
           <p className="text-[13px] font-medium">Goal progress <span className="font-normal text-mute">— leave blank if no change</span></p>
@@ -82,7 +83,7 @@ export function CheckInSummary({ checkIn, goals }: { checkIn: CheckIn; goals: Go
   const names = new Map(goals.map((g) => [g.id, g]));
   return (
     <div className="space-y-4">
-      <p className="tabular text-sm text-mute">Energy {checkIn.energy}/5 · Sleep {checkIn.sleep}/5 · Mood {checkIn.mood}/5{checkIn.body_weight_kg ? ` · ${checkIn.body_weight_kg} kg` : ""}</p>
+      <p className="tabular text-sm text-mute">{checkInSummary(checkIn)}</p>
       {checkIn.goal_progress.length > 0 && (
         <ul className="space-y-1 text-[14px]">
           {checkIn.goal_progress.map((gp) => <li key={gp.goal_id}>{names.get(gp.goal_id)?.title}: <span className="font-semibold">{gp.value}{names.get(gp.goal_id)?.unit ? ` ${names.get(gp.goal_id)?.unit}` : ""}</span></li>)}
@@ -121,11 +122,8 @@ function GoalDialog({ goal, onClose }: { goal?: Goal; onClose: () => void }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Type" htmlFor="g_cat">
             <Select id="g_cat" name="category" defaultValue={goal?.category ?? "strength"}>
-              <option value="strength">Strength</option>
-              <option value="fitness">Fitness</option>
-              <option value="body">Body composition</option>
-              <option value="habit">Habit / consistency</option>
-              <option value="other">Other</option>
+              {GOAL_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+              {goal && !GOAL_CATEGORIES.some((c) => c.value === goal.category) && <option value={goal.category}>{goalCategoryLabel(goal.category)}</option>}
             </Select>
           </Field>
           <Field label="By (optional)" htmlFor="g_date"><Input id="g_date" name="target_date" type="date" defaultValue={goal?.target_date ?? ""} /></Field>
