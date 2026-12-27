@@ -1,0 +1,88 @@
+@import "tailwindcss";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/newsreader/opsz.css";
+
+@theme {
+  --color-navy-950: #0a1524;
+  --color-navy-900: #0f1e31;
+  --color-navy-800: #182b44;
+  --color-navy-700: #243b59;
+  --color-navy-100: #dfe5ed;
+  --color-gold: #cbab74;
+  --color-gold-soft: #ecdfc6;
+  --color-gold-deep: #80622d;
+  --color-paper: #f8f6f1;
+  --color-ink: #262b33;
+  --color-muted: #5b626d;
+  --color-line: #dfdbd1;
+  --color-good: #1f6f4a;
+  --color-good-soft: #e0efe6;
+  --color-warn: #8a5a0b;
+  --color-warn-soft: #f8ebcf;
+  --color-bad: #a3322a;
+  --color-bad-soft: #f8e3e0;
+
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
+
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --breakpoint-xs: 26rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5.5rem;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Let grid items shrink, so long text truncates instead of widening the page. */
+  :where(.grid > *) { min-width: 0; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, summary, label:has(input) { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 2px solid var(--color-gold-deep); outline-offset: 3px; border-radius: 2px; }
+  .on-dark :focus-visible { outline-color: var(--color-gold); }
+  ::selection { background: var(--color-gold-soft); color: var(--color-navy-900); }
+}
+
+@layer components {
+  .display { font-family: var(--font-serif); font-weight: 380; letter-spacing: -0.022em; line-height: 1.04; }
+  .title { font-family: var(--font-serif); font-weight: 420; letter-spacing: -0.014em; line-height: 1.14; }
+  .field {
+    width: 100%; min-height: 3.25rem; padding: 0.75rem 1rem; font-size: 1.0625rem;
+    background: #fff; color: var(--color-ink); border: 1px solid #b9b5ab; border-radius: var(--radius-md);
+    transition: border-color 0.15s;
+  }
+  .field::placeholder { color: #767c86; }
+  .field:hover { border-color: #8b887f; }
+  .field:focus { outline: 2px solid var(--color-navy-700); outline-offset: -1px; border-color: var(--color-navy-700); }
+  .field[aria-invalid="true"] { border-color: var(--color-bad); }
+  select.field { appearance: none; padding-right: 2.75rem; background-repeat: no-repeat; background-position: right 1rem center;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%235b626d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 5 5 5 5-5'/%3E%3C/svg%3E"); }
+  .field-sm { min-height: 2.5rem; padding-block: 0.375rem; font-size: 1rem; }
+}
+
+/* Quiet entrances, only where the browser can tie them to scrolling. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  @supports (animation-timeline: view()) {
+    .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+  }
+  .drift { animation: drift 18s ease-out both; }
+  .step-in { animation: step-in 0.35s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  @keyframes rise { from { opacity: 0.15; transform: translateY(28px); } }
+  @keyframes drift { from { transform: scale(1.07); } }
+  @keyframes step-in { from { opacity: 0; transform: translateY(10px); } }
+}
+
+dialog::backdrop { background: rgb(10 21 36 / 0.66); }
