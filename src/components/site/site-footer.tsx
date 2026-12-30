@@ -17,7 +17,10 @@ export function SiteFooter({ instagramUrl, handle, tagline }: { instagramUrl: st
         </div>
       </div>
       <div className="border-t border-white/10">
-        <p className="mx-auto max-w-6xl px-5 py-6 text-xs text-white/35 sm:px-8">© {new Date().getFullYear()} Kore Fitness &amp; Nutrition, Glasgow. All rights reserved.</p>
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-5 py-6 text-xs text-white/35 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p>© {new Date().getFullYear()} Kore Fitness &amp; Nutrition, Glasgow. All rights reserved.</p>
+          <p>Built by <a href="https://www.saltrasolutions.com" target="_blank" rel="noopener" className="underline decoration-white/20 underline-offset-4 hover:text-white">Saltra</a></p>
+        </div>
       </div>
     </footer>
   );
