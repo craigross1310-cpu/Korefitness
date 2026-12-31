@@ -77,14 +77,14 @@ isOneToOne: false
                   ]
                 },"class_schedules": {
                   Row: {
-                    "capacity": number,"class_id": string,"created_at": string,"duration_minutes": number,"effective_from": string,"effective_until": string | null,"id": string,"is_active": boolean,"start_time": string,"updated_at": string,"weekday": number
+                    "capacity": number,"class_id": string,"created_at": string,"duration_minutes": number,"effective_from": string,"effective_until": string | null,"focus": string | null,"id": string,"is_active": boolean,"start_time": string,"updated_at": string,"weekday": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "capacity": number,"class_id": string,"created_at"?: string,"duration_minutes"?: number,"effective_from"?: string,"effective_until"?: string | null,"id"?: string,"is_active"?: boolean,"start_time": string,"updated_at"?: string,"weekday": number
+                    "capacity": number,"class_id": string,"created_at"?: string,"duration_minutes"?: number,"effective_from"?: string,"effective_until"?: string | null,"focus"?: string | null,"id"?: string,"is_active"?: boolean,"start_time": string,"updated_at"?: string,"weekday": number
                   }
                   Update: {
-                    "capacity"?: number,"class_id"?: string,"created_at"?: string,"duration_minutes"?: number,"effective_from"?: string,"effective_until"?: string | null,"id"?: string,"is_active"?: boolean,"start_time"?: string,"updated_at"?: string,"weekday"?: number
+                    "capacity"?: number,"class_id"?: string,"created_at"?: string,"duration_minutes"?: number,"effective_from"?: string,"effective_until"?: string | null,"focus"?: string | null,"id"?: string,"is_active"?: boolean,"start_time"?: string,"updated_at"?: string,"weekday"?: number
                   }
                   Relationships: [
                     {
@@ -408,6 +408,7 @@ isOneToOne: false
 "duration_minutes": number,
 "effective_from": string,
 "effective_until": string | null,
+"focus": string | null,
 "id": string,
 "is_active": boolean,
 "start_time": string,
@@ -521,6 +522,9 @@ isOneToOne: false
       } },
 "admin_set_schedule_active":
 { Args: { "p_active": boolean,"p_notify"?: boolean,"p_schedule_id": string }; Returns: Json
+                           },
+"admin_set_schedule_focus":
+{ Args: { "p_focus": string,"p_schedule_id": string }; Returns: undefined
                            },
 "admin_update_member":
 { Args: { "p_admin_notes"?: string,"p_emergency_contact_name"?: string,"p_emergency_contact_phone"?: string,"p_full_name": string,"p_phone": string,"p_status": Database["public"]['Enums']["account_status"],"p_user_id": string }; Returns: undefined

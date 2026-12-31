@@ -23,7 +23,7 @@ export default async function SchedulePage({ searchParams }: PageProps<"/admin/s
   const slotRows: SlotRow[] = (slots ?? []).map((s) => ({
     id: s.id, classId: s.class_id, className: (s.classes as { name: string } | null)?.name ?? "Class",
     weekday: s.weekday, startTime: s.start_time.slice(0, 5), duration: s.duration_minutes, capacity: s.capacity,
-    effectiveFrom: s.effective_from, effectiveUntil: s.effective_until, isActive: s.is_active,
+    effectiveFrom: s.effective_from, effectiveUntil: s.effective_until, isActive: s.is_active, focus: s.focus,
   }));
   const sessionRows: SessionRow[] = (sessions ?? []).map((s) => ({
     id: s.id, classId: s.class_id, name: s.title ?? (s.classes as { name: string } | null)?.name ?? "Class", title: s.title,

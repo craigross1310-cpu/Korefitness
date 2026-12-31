@@ -172,4 +172,21 @@ describe("admin schedule management", () => {
     expect(res.ok).toBe(true);
     expect(await sql(`select 1 from class_schedules where id = $1`, [id])).toHaveLength(0);
   });
+
+  it("sets a slot's focus (owner only) and keeps it when the slot is edited", async () => {
+    const id = await createSchedule(7, "10:15");
+    expect((await rpc(admin.id, "admin_set_schedule_focus", [id, "  Upper body one  "])).ok).toBe(true);
+    expect((await sql<{ focus: string }>(`select focus from class_schedules where id = $1`, [id]))[0].focus).toBe("Upper body one");
+
+    const member = await createUser({ plan: PLAN.unlimited });
+    const denied = await rpc(member.id, "admin_set_schedule_focus", [id, "Hacked"]);
+    expect(denied.ok).toBe(false);
+    expect((await sql<{ focus: string }>(`select focus from class_schedules where id = $1`, [id]))[0].focus).toBe("Upper body one");
+
+    expect((await rpc(admin.id, "admin_update_schedule", [id, 7, "10:30", 45, 16, null, null, false])).ok).toBe(true);
+    expect((await sql<{ focus: string }>(`select focus from class_schedules where id = $1`, [id]))[0].focus).toBe("Upper body one");
+
+    expect((await rpc(admin.id, "admin_set_schedule_focus", [id, ""])).ok).toBe(true);
+    expect((await sql<{ focus: string | null }>(`select focus from class_schedules where id = $1`, [id]))[0].focus).toBeNull();
+  });
 });

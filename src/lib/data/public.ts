@@ -36,7 +36,7 @@ export const getClassTypes = cache(async (): Promise<ClassType[]> => {
   return data ?? [];
 });
 
-export type WeeklySlot = { weekday: number; time: string; endTime: string; classId: string; className: string; capacity: number };
+export type WeeklySlot = { weekday: number; time: string; endTime: string; classId: string; className: string; capacity: number; focus: string | null };
 
 /** The repeating weekly timetable (current slots only), sorted by day then time. */
 export const getWeeklyTimetable = cache(async (): Promise<WeeklySlot[]> => {
@@ -44,7 +44,7 @@ export const getWeeklyTimetable = cache(async (): Promise<WeeklySlot[]> => {
   const today = new Date().toISOString().slice(0, 10);
   const { data } = await supabase
     .from("class_schedules")
-    .select("weekday, start_time, duration_minutes, capacity, class_id, effective_from, classes(name)")
+    .select("weekday, start_time, duration_minutes, capacity, class_id, effective_from, focus, classes(name)")
     .eq("is_active", true)
     .or(`effective_until.is.null,effective_until.gte.${today}`)
     .lte("effective_from", today)
@@ -65,6 +65,7 @@ export const getWeeklyTimetable = cache(async (): Promise<WeeklySlot[]> => {
       classId: s.class_id,
       className: (s.classes as { name: string } | null)?.name ?? "Class",
       capacity: s.capacity,
+      focus: s.focus,
     });
   }
   return out;

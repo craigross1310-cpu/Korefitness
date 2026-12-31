@@ -88,6 +88,7 @@ const slotSchema = z.object({
   capacity: z.coerce.number().int().min(1, "At least 1 space").max(500),
   effective_from: z.string().optional(),
   effective_until: z.string().optional(),
+  focus: z.string().trim().max(60, "Keep it under 60 characters").optional(),
 });
 
 function parseSlot(form: FormData): { error: ActionState; data?: undefined } | { error?: undefined; data: z.infer<typeof slotSchema> } {
@@ -118,6 +119,11 @@ export async function createSchedule(_: ActionState, form: FormData): Promise<Ac
     p_effective_until: data.effective_until || undefined,
   });
   if (res.error) return fail(friendlyError(res.error));
+  const created = res.data as { id?: string } | null;
+  if (created?.id && data.focus) {
+    const f = await supabase.rpc("admin_set_schedule_focus", { p_schedule_id: created.id, p_focus: data.focus });
+    if (f.error) return fail(friendlyError(f.error));
+  }
   done(["/admin/schedule"]);
   return ok("Class added to the timetable. Members can book it straight away.");
 }
@@ -140,7 +146,9 @@ export async function updateSchedule(_: ActionState, form: FormData): Promise<Ac
     p_notify: bool(form, "notify"),
   });
   if (res.error) return fail(friendlyError(res.error));
-  const r = res.data as { moved?: number; cancelled?: number; removed?: number };
+  const r = res.data as { schedule_id?: string; moved?: number; cancelled?: number; removed?: number };
+  const f = await supabase.rpc("admin_set_schedule_focus", { p_schedule_id: r.schedule_id ?? id, p_focus: data.focus ?? "" });
+  if (f.error) return fail(friendlyError(f.error));
   const parts = [
     r.moved ? `${r.moved} upcoming session${r.moved === 1 ? "" : "s"} updated` : null,
     r.cancelled ? `${r.cancelled} booked session${r.cancelled === 1 ? "" : "s"} cancelled` : null,

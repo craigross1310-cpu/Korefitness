@@ -66,6 +66,8 @@ export type TimetableSession = {
   waitlist: number;
   status: "scheduled" | "cancelled";
   isOneOff: boolean;
+  /** The weekly slot's focus, e.g. "Upper body one". */
+  focus: string | null;
   notes: string | null;
   cancellationReason: string | null;
   myBookingId: string | null;
@@ -89,7 +91,7 @@ export async function getTimetable(opts: {
 
   const { data: sessions } = await supabase
     .from("class_sessions")
-    .select("*, classes(name)")
+    .select("*, classes(name), class_schedules(focus)")
     .gte("session_date", opts.fromKey)
     .lte("session_date", opts.toKey)
     .order("starts_at");
@@ -146,6 +148,7 @@ export async function getTimetable(opts: {
       waitlist: s.waitlist_count,
       status: s.status,
       isOneOff: s.is_one_off,
+      focus: s.title ? null : (s.class_schedules as { focus: string | null } | null)?.focus ?? null,
       notes: s.notes,
       cancellationReason: s.cancellation_reason,
       myBookingId: bookings.get(s.id) ?? null,

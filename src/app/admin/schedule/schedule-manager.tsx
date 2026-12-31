@@ -15,7 +15,7 @@ import { CancelSessionDialog, ClassTypeDialog, OneOffDialog, SessionEditDialog, 
 export type ClassType = { id: string; name: string; description: string | null; duration: number; dropInPence: number | null };
 export type SlotRow = {
   id: string; classId: string; className: string; weekday: number; startTime: string; duration: number; capacity: number;
-  effectiveFrom: string; effectiveUntil: string | null; isActive: boolean;
+  effectiveFrom: string; effectiveUntil: string | null; isActive: boolean; focus: string | null;
 };
 export type SessionRow = {
   id: string; classId: string; name: string; title: string | null; startsAt: string; endsAt: string; dateKey: string;
@@ -88,6 +88,7 @@ export function ScheduleManager({ classes, slots, sessions, todayKey, initialVie
                           </div>
                           <p className="tabular mt-1 text-[11px] text-mute">until {endTime(s.startTime, s.duration)}</p>
                           <p className="mt-2 truncate text-[12px] font-medium">{s.className}</p>
+                          {s.focus && <p className="truncate text-[11px] text-mute">{s.focus}</p>}
                           <p className="mt-0.5 flex items-center gap-1 text-[12px] text-mute"><Users className="size-3" /> {s.capacity} max</p>
                           <div className="mt-2 flex flex-wrap gap-1">
                             {!s.isActive && <Badge tone="warn"><Pause className="size-2.5" /> Paused</Badge>}

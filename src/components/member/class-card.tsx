@@ -120,6 +120,7 @@ export function ClassCard({ session: s, access, compact }: Props) {
             {s.isOneOff && !cancelled && <Badge tone="outline">Special</Badge>}
             {!compact && status}
           </div>
+          {s.focus && !cancelled && <p className="truncate text-[13px] text-mute">{s.focus}</p>}
           {cancelled ? (
             <p className="mt-1 text-[13px] text-mute">{s.cancellationReason ?? "This class won't run."}</p>
           ) : (

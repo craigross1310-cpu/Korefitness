@@ -41,6 +41,7 @@ export function WeekGrid({ slots, showCapacity = true }: { slots: WeeklySlot[]; 
                       <li key={s.time} className={cn("rounded-xl px-3 py-2.5 ring-1", t.card)}>
                         <p className="tabular font-display text-lg font-semibold leading-none">{s.time}</p>
                         <p className="mt-1.5 text-[12px] font-medium leading-tight">{s.className}</p>
+                        {s.focus && <p className={cn("text-[11px] leading-tight", t.sub)}>{s.focus}</p>}
                         {showCapacity && <p className={cn("mt-0.5 text-[11px]", t.sub)}>Up to {s.capacity}</p>}
                       </li>
                     );
