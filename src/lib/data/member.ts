@@ -66,7 +66,7 @@ export type TimetableSession = {
   waitlist: number;
   status: "scheduled" | "cancelled";
   isOneOff: boolean;
-  /** The weekly slot's focus, e.g. "Upper body one". */
+  /** The weekly slot's focus, e.g. "Upper Body One". */
   focus: string | null;
   notes: string | null;
   cancellationReason: string | null;

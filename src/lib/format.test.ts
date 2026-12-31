@@ -75,7 +75,7 @@ describe("focusLabel", () => {
   it("hides a focus the class name already says", async () => {
     const { focusLabel } = await import("./format");
     expect(focusLabel("Conditioning", "Saturday Conditioning")).toBeNull();
-    expect(focusLabel("Upper body one", "Large Group")).toBe("Upper body one");
+    expect(focusLabel("Upper Body One", "Large Group")).toBe("Upper Body One");
     expect(focusLabel(null, "Large Group")).toBeNull();
   });
 });

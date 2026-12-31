@@ -71,7 +71,7 @@ alter default privileges in schema public grant execute on functions to service_
 
 -- ===== 20261231000009_schedule_focus.sql =====
 -- =============================================================================
--- Session focus: a short label per weekly slot (e.g. "Upper body one"),
+-- Session focus: a short label per weekly slot (e.g. "Upper Body One"),
 -- shown on the timetable and in the member app. Edited by the owner in
 -- Schedule. Safe to run more than once.
 -- =============================================================================
@@ -100,11 +100,11 @@ grant execute on function public.admin_set_schedule_focus(uuid, text) to authent
 -- Kore's weekly focus, from the owner (31 December 2026).
 update public.class_schedules
    set focus = case weekday
-                 when 1 then 'Upper body one'
-                 when 2 then 'Lower body one'
+                 when 1 then 'Upper Body One'
+                 when 2 then 'Lower Body One'
                  when 3 then 'Conditioning'
-                 when 4 then 'Upper body two'
-                 when 5 then 'Lower body two'
+                 when 4 then 'Upper Body Two'
+                 when 5 then 'Lower Body Two'
                  when 6 then 'Conditioning'
                end
  where is_active and weekday between 1 and 6 and focus is null;

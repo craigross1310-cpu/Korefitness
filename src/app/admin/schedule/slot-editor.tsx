@@ -92,8 +92,8 @@ export function SlotEditor({ slot, defaultWeekday, classes, todayKey, onClose }:
               {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
-          <Field label="Session focus (optional)" htmlFor="focus" error={fe.focus} hint="Shown on the timetable, e.g. Upper body one">
-            <Input id="focus" name="focus" maxLength={60} defaultValue={slot?.focus ?? ""} placeholder="e.g. Upper body one" />
+          <Field label="Session focus (optional)" htmlFor="focus" error={fe.focus} hint="Shown on the timetable, e.g. Upper Body One">
+            <Input id="focus" name="focus" maxLength={60} defaultValue={slot?.focus ?? ""} placeholder="e.g. Upper Body One" />
           </Field>
           <Field label="Day" htmlFor="weekday">
             <Select id="weekday" name="weekday" value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
