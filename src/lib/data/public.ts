@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { focusLabel } from "@/lib/format";
 import type { Tables } from "@/lib/database.types";
 
 export type GymSettings = Tables<"gym_settings">;
@@ -65,7 +66,7 @@ export const getWeeklyTimetable = cache(async (): Promise<WeeklySlot[]> => {
       classId: s.class_id,
       className: (s.classes as { name: string } | null)?.name ?? "Class",
       capacity: s.capacity,
-      focus: s.focus,
+      focus: focusLabel(s.focus, (s.classes as { name: string } | null)?.name),
     });
   }
   return out;

@@ -135,3 +135,9 @@ export function billingAdverb(plan: BillingPlan) {
   if (n === 1) return plan.billing_interval === "week" ? "weekly" : plan.billing_interval === "year" ? "yearly" : "monthly";
   return `every ${billingPeriod(plan)}`;
 }
+
+/** A slot's focus, unless the class name already says it (e.g. "Saturday Conditioning"). */
+export function focusLabel(focus: string | null | undefined, className: string | null | undefined) {
+  if (!focus) return null;
+  return className && className.toLowerCase().includes(focus.toLowerCase()) ? null : focus;
+}

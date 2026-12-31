@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/database.types";
-import { addDaysKey, londonDateKey, londonIsoWeekday, weekStartOfKey } from "@/lib/format";
+import { addDaysKey, londonDateKey, londonIsoWeekday, weekStartOfKey, focusLabel } from "@/lib/format";
 
 export type Subscription = Tables<"subscriptions">;
 export type PlanRow = Tables<"membership_plans">;
@@ -148,7 +148,7 @@ export async function getTimetable(opts: {
       waitlist: s.waitlist_count,
       status: s.status,
       isOneOff: s.is_one_off,
-      focus: s.title ? null : (s.class_schedules as { focus: string | null } | null)?.focus ?? null,
+      focus: s.title ? null : focusLabel((s.class_schedules as { focus: string | null } | null)?.focus, (s.classes as { name: string } | null)?.name),
       notes: s.notes,
       cancellationReason: s.cancellation_reason,
       myBookingId: bookings.get(s.id) ?? null,

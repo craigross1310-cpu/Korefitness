@@ -70,3 +70,12 @@ describe("membership wording", () => {
       .toBe("Any 3 sessions a week · Large Group & Saturday Conditioning");
   });
 });
+
+describe("focusLabel", () => {
+  it("hides a focus the class name already says", async () => {
+    const { focusLabel } = await import("./format");
+    expect(focusLabel("Conditioning", "Saturday Conditioning")).toBeNull();
+    expect(focusLabel("Upper body one", "Large Group")).toBe("Upper body one");
+    expect(focusLabel(null, "Large Group")).toBeNull();
+  });
+});
